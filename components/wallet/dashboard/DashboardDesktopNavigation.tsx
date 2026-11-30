@@ -4,10 +4,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { usePrivy } from "@privy-io/react-auth";
 import {
   Clock3,
   Gift,
   Home,
+  Loader2,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -17,6 +20,7 @@ import NotificationBell from "@/components/notification/NotificationBell";
 import UserNavigation from "@/components/navigation/user-navigation/UserNavigation";
 import { ActionToolTip } from "@/components/ActionTooltip";
 import { Icons } from "@/components/Icons";
+import { signOutAndReturnToLogin } from "@/components/auth/Signout";
 import { cn } from "@/lib/utils";
 import type { User } from "@/types/db";
 
@@ -35,8 +39,10 @@ export default function DashboardDesktopNavigation({
   profile: User;
 }) {
   const pathname = usePathname();
+  const { logout } = usePrivy();
   const [collapsed, setCollapsed] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     let savedCollapsed = false;
@@ -68,6 +74,34 @@ export default function DashboardDesktopNavigation({
       // The sidebar remains usable even when its preference cannot be persisted.
     }
   }, [collapsed, hasHydrated]);
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    await signOutAndReturnToLogin(logout);
+  };
+
+  const signOutAction = (
+    <button
+      type="button"
+      onClick={handleSignOut}
+      disabled={isSigningOut}
+      className={cn(
+        "flex w-full items-center rounded-lg py-2.5 text-sm font-medium text-red-500 transition-colors duration-200 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-400/10 dark:focus-visible:ring-offset-secondary-50 motion-reduce:transition-none",
+        collapsed ? "justify-center px-0" : "gap-3 px-3",
+      )}
+      aria-label={isSigningOut ? "Signing out" : "Sign out"}
+    >
+      {isSigningOut ? (
+        <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin" />
+      ) : (
+        <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+      )}
+      <span className={collapsed ? "sr-only" : undefined}>
+        {isSigningOut ? "Signing out..." : "Sign out"}
+      </span>
+    </button>
+  );
 
   return (
     <>
@@ -157,6 +191,16 @@ export default function DashboardDesktopNavigation({
             );
           })}
         </nav>
+
+        <div className="mt-auto border-t border-black/10 pt-3 dark:border-white/10">
+          {collapsed ? (
+            <ActionToolTip label="Sign out" side="right">
+              {signOutAction}
+            </ActionToolTip>
+          ) : (
+            signOutAction
+          )}
+        </div>
       </aside>
 
       <header className="pointer-events-none fixed inset-x-0 top-0 z-50 hidden h-[72px] bg-transparent pr-6 min-[1024px]:flex min-[1024px]:items-center min-[1024px]:justify-end min-[1024px]:gap-6 min-[1024px]:pl-[var(--desktop-sidebar-width)]">
