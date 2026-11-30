@@ -87,7 +87,7 @@ export default function DashboardDesktopNavigation({
       onClick={handleSignOut}
       disabled={isSigningOut}
       className={cn(
-        "flex w-full items-center rounded-lg py-2.5 text-sm font-medium text-red-500 transition-colors duration-200 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-400/10 dark:focus-visible:ring-offset-secondary-50 motion-reduce:transition-none",
+        "flex w-full cursor-pointer items-center rounded-lg py-2.5 text-sm font-medium text-red-500 transition-colors duration-200 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-400/10 dark:focus-visible:ring-offset-secondary-50 motion-reduce:transition-none",
         collapsed ? "justify-center px-0" : "gap-3 px-3",
       )}
       aria-label={isSigningOut ? "Signing out" : "Sign out"}
