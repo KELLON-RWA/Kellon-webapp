@@ -1065,8 +1065,8 @@ export default function StockDetailsPage({
       {/* 2. Top Tabs: Charts, Company/Yield, News/Overview, etc. */}
       <nav
         className={cn(
-          "mb-4 flex items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-gray-80 bg-white/70 p-1 shadow-sm backdrop-blur dark:border-white/10 dark:bg-secondary-60/40 dark:shadow-none sm:grid",
-          isRwa ? "sm:grid-cols-4" : "sm:grid-cols-5",
+          "mb-4 grid items-center overflow-hidden rounded-xl border border-gray-80 bg-white/70 p-1 shadow-sm backdrop-blur dark:border-white/10 dark:bg-secondary-60/40 dark:shadow-none",
+          isRwa ? "grid-cols-4" : "grid-cols-5",
         )}
         aria-label="Stock tabs"
       >
@@ -1076,7 +1076,7 @@ export default function StockDetailsPage({
             type="button"
             onClick={() => setActiveTab(tab)}
             className={cn(
-              "h-9 shrink-0 sm:shrink rounded-lg px-3 sm:px-1 truncate text-xs font-semibold transition sm:text-sm cursor-pointer",
+              "h-9 w-full min-w-0 rounded-lg px-1 truncate text-[11px] font-semibold transition sm:text-sm cursor-pointer",
               activeTab === tab
                 ? "bg-gradient-to-r from-primary-70 to-primary-60 font-bold text-white shadow-lg shadow-primary-60/20"
                 : "text-gray-20 hover:text-cryptoNight hover:bg-gray-90/60 dark:text-gray-400 dark:hover:text-white dark:hover:bg-white/5",
