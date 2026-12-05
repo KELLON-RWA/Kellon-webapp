@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   ArrowLeft,
@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import HydrationSafeRelativeTime from "@/components/HydrationSafeRelativeTime";
 import {
+  formatCurrencyAmount,
   getStockTransactionFiatAmount,
   getStockTransactionShares,
   getTransactionAmountLabel,
@@ -47,6 +48,8 @@ import {
   getTransactionTitle,
 } from "@/lib/dashboard-utils";
 import { getActivityRefetchInterval } from "@/lib/transaction-polling";
+import { useDetectCountry } from "@/hooks/use-detect-country";
+import { useExchangeRate } from "@/hooks/use-exchange-rate";
 import { transactionService } from "@/services/api/transactions";
 import {
   stockResearchService,
@@ -512,11 +515,30 @@ export default function StockDetailsPage({
   );
   const [activeInterval, setActiveInterval] = useState<string>("15m");
   const [chartType, setChartType] = useState<ChartType>("candlestick");
+  const [displayCurrency, setDisplayCurrency] = useState<"LOCAL" | "USD">(
+    "LOCAL",
+  );
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const moreDropdownRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const timeframeScrollRef = useRef<HTMLDivElement>(null);
   const activeTimeframeRef = useRef<HTMLButtonElement>(null);
+  const { currencyCode } = useDetectCountry();
+  const localCurrency = currencyCode || "USD";
+  // Stock quotes use the public USD FX rate, rather than an on/off-ramp quote.
+  const { exchangeRate, isRateLoading } = useExchangeRate(localCurrency, null);
+  const isLocalDisplay = displayCurrency === "LOCAL" && localCurrency !== "USD";
+
+  const formatDisplayedPrice = useCallback(
+    (usdValue: number) => {
+      if (!isLocalDisplay || isRateLoading || exchangeRate <= 0) {
+        return formatUsd(usdValue);
+      }
+
+      return formatCurrencyAmount(usdValue * exchangeRate, localCurrency);
+    },
+    [exchangeRate, isLocalDisplay, isRateLoading, localCurrency],
+  );
 
   const visibleTimeframes = useMemo(
     () =>
@@ -572,24 +594,24 @@ export default function StockDetailsPage({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isMoreOpen]);
-  const [watchlist, setWatchlist] = useState<Set<string>>(() => {
-    if (typeof window === "undefined") return new Set();
-    try {
-      const saved = localStorage.getItem("kellon_stock_watchlist");
-      return saved ? new Set(JSON.parse(saved)) : new Set();
-    } catch {
-      return new Set();
-    }
+  const queryClient = useQueryClient();
+  const {
+    data: watchlistItems = [],
+    refetch: refetchWatchlist,
+  } = useQuery({
+    queryKey: ["stocks", "watchlist"],
+    queryFn: async () => (await stocksService.getWatchlist()).data ?? [],
+    staleTime: 30_000,
+    retry: false,
   });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        "kellon_stock_watchlist",
-        JSON.stringify(Array.from(watchlist)),
-      );
-    } catch {}
-  }, [watchlist]);
+  const [isWatchlistActionPending, setIsWatchlistActionPending] = useState(false);
+  const watchlist = useMemo(
+    () =>
+      new Set(
+        watchlistItems.map((item) => item.ticker.trim().toUpperCase()),
+      ),
+    [watchlistItems],
+  );
 
   const [stockAction, setStockAction] = useState<StockActionType | null>(null);
   const [hoveredData, setHoveredData] = useState<HoveredData | null>(null);
@@ -655,6 +677,7 @@ export default function StockDetailsPage({
         const underlying = getUnderlyingTicker(
           item.symbol,
           item.provider,
+          item.ticker,
         ).toUpperCase();
         const rawTicker = (item.ticker || item.symbol || "").toUpperCase();
         return (
@@ -706,7 +729,7 @@ export default function StockDetailsPage({
   }, [isRwa, activeTab]);
 
   const underlyingTicker = stock
-    ? getUnderlyingTicker(stock.symbol, stock.provider)
+    ? getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)
     : normalizedSymbol;
 
   const displayStockSymbol = underlyingTicker || stock?.symbol || normalizedSymbol;
@@ -937,27 +960,56 @@ export default function StockDetailsPage({
       refetchCompanyProfile(),
       refetchCompanyNews(),
       refetchDexScreener(),
+      refetchWatchlist(),
     ]);
   };
 
   const isWatchlisted = watchlist.has(underlyingTicker);
 
   const handleToggleWatchlist = useCallback(
-    (tickerToToggle?: string) => {
-      const target = (tickerToToggle || underlyingTicker).toUpperCase();
-      setWatchlist((prev) => {
-        const next = new Set(prev);
-        if (next.has(target)) {
-          next.delete(target);
-          toast.success(`Removed ${target} from watchlist`);
+    async (listingToToggle?: StockListing) => {
+      const listing = listingToToggle ?? stock;
+      if (!listing || isWatchlistActionPending) return;
+
+      const ticker = getUnderlyingTicker(
+        listing.symbol,
+        listing.provider,
+        listing.ticker,
+      ).toUpperCase();
+      const existingItem = watchlistItems.find(
+        (item) => item.ticker.trim().toUpperCase() === ticker,
+      );
+
+      setIsWatchlistActionPending(true);
+      try {
+        if (existingItem) {
+          await stocksService.removeFromWatchlist(
+            existingItem.symbol || listing.symbol,
+            existingItem.provider || listing.provider,
+          );
+          toast.success(`Removed ${ticker} from watchlist`);
         } else {
-          next.add(target);
-          toast.success(`Added ${target} to watchlist`);
+          await stocksService.addToWatchlist({
+            symbol: listing.symbol,
+            ticker,
+            provider: listing.provider,
+          });
+          toast.success(`Added ${ticker} to watchlist`);
         }
-        return next;
-      });
+        await queryClient.invalidateQueries({
+          queryKey: ["stocks", "watchlist"],
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not update watchlist. Please try again.",
+        );
+      } finally {
+        setIsWatchlistActionPending(false);
+      }
     },
-    [underlyingTicker],
+    [stock, isWatchlistActionPending, watchlistItems, queryClient],
   );
 
   if (!isLoading && !stock) {
@@ -1011,17 +1063,24 @@ export default function StockDetailsPage({
     currentPrice,
   );
 
-  const vol24h = tradingData?.stats?.vol24h || 23_670_000;
-  const turnover24h = tradingData?.stats?.turnover24h || vol24h * currentPrice;
+  const vol24h = tradingData?.stats?.vol24h ?? 0;
+  const turnover24h = tradingData?.stats?.turnover24h ?? 0;
 
   // Performance columns
   const performance = tradingData?.performance || {
     today: Number(changePercent.toFixed(2)),
-    days7: Number((changePercent * 0.9).toFixed(2)),
-    days30: 0.94,
-    days90: 2.5,
-    days180: -0.46,
+    days7: null,
+    days30: null,
+    days90: null,
+    days180: null,
   };
+  const performanceColumns = [
+    { label: "Today", value: performance.today },
+    { label: "7 Days", value: performance.days7 },
+    { label: "30 Days", value: performance.days30 },
+    { label: "90 Days", value: performance.days90 },
+    { label: "180 Days", value: performance.days180 },
+  ];
 
   const candles = tradingData?.candles || [];
 
@@ -1107,7 +1166,8 @@ export default function StockDetailsPage({
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleToggleWatchlist()}
+                      onClick={() => void handleToggleWatchlist()}
+                      disabled={isWatchlistActionPending}
                       aria-label={isWatchlisted ? "Remove from watchlist" : "Add to watchlist"}
                       className="group flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-gray-90/80 active:scale-95 dark:hover:bg-white/10 cursor-pointer"
                     >
@@ -1124,76 +1184,23 @@ export default function StockDetailsPage({
 
                   {/* Desktop Performance Metrics */}
                   <div className="hidden lg:flex items-center gap-5 xl:gap-8 text-right">
-                    <div>
-                      <p className="text-[11px] text-gray-20 dark:text-gray-400">Today</p>
-                      <p
-                        className={cn(
-                          "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                          performance.today >= 0
-                            ? "text-emerald-500 dark:text-emerald-400"
-                            : "text-rose-500 dark:text-rose-400",
-                        )}
-                      >
-                        {performance.today >= 0 ? "+" : ""}
-                        {performance.today.toFixed(2)}%
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-gray-20 dark:text-gray-400">7 Days</p>
-                      <p
-                        className={cn(
-                          "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                          performance.days7 >= 0
-                            ? "text-emerald-500 dark:text-emerald-400"
-                            : "text-rose-500 dark:text-rose-400",
-                        )}
-                      >
-                        {performance.days7 >= 0 ? "+" : ""}
-                        {performance.days7.toFixed(2)}%
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-gray-20 dark:text-gray-400">30 Days</p>
-                      <p
-                        className={cn(
-                          "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                          performance.days30 >= 0
-                            ? "text-emerald-500 dark:text-emerald-400"
-                            : "text-rose-500 dark:text-rose-400",
-                        )}
-                      >
-                        {performance.days30 >= 0 ? "+" : ""}
-                        {performance.days30.toFixed(2)}%
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-gray-20 dark:text-gray-400">90 Days</p>
-                      <p
-                        className={cn(
-                          "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                          performance.days90 >= 0
-                            ? "text-emerald-500 dark:text-emerald-400"
-                            : "text-rose-500 dark:text-rose-400",
-                        )}
-                      >
-                        {performance.days90 >= 0 ? "+" : ""}
-                        {performance.days90.toFixed(2)}%
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-gray-20 dark:text-gray-400">180 Days</p>
-                      <p
-                        className={cn(
-                          "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                          performance.days180 >= 0
-                            ? "text-emerald-500 dark:text-emerald-400"
-                            : "text-rose-500 dark:text-rose-400",
-                        )}
-                      >
-                        {performance.days180 >= 0 ? "+" : ""}
-                        {performance.days180.toFixed(2)}%
-                      </p>
-                    </div>
+                    {performanceColumns.map(({ label, value }) => (
+                      <div key={label}>
+                        <p className="text-[11px] text-gray-20 dark:text-gray-400">{label}</p>
+                        <p
+                          className={cn(
+                            "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
+                            value === null
+                              ? "text-gray-400 dark:text-gray-500"
+                              : value >= 0
+                                ? "text-emerald-500 dark:text-emerald-400"
+                                : "text-rose-500 dark:text-rose-400",
+                          )}
+                        >
+                          {value === null ? "—" : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -1203,9 +1210,25 @@ export default function StockDetailsPage({
                 {/* Bottom Row: Price & 2x2 Vault Stats */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                   <div>
-                    <p className="text-2xl font-bold tabular-nums sm:text-3xl text-emerald-500 dark:text-emerald-400">
-                      {formatUsd(currentPrice)}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-2xl font-bold tabular-nums sm:text-3xl text-emerald-500 dark:text-emerald-400">
+                        {formatDisplayedPrice(currentPrice)}
+                      </p>
+                      {localCurrency !== "USD" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDisplayCurrency((currency) =>
+                              currency === "LOCAL" ? "USD" : "LOCAL",
+                            )
+                          }
+                          className="cursor-pointer rounded-full border border-gray-80 bg-white/80 px-2 py-1 text-[10px] font-bold text-gray-30 transition hover:border-primary-70 hover:text-primary-60 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:text-white"
+                          aria-label={`Show price in ${isLocalDisplay ? "USD" : localCurrency}`}
+                        >
+                          {isLocalDisplay ? "USD" : localCurrency}
+                        </button>
+                      )}
+                    </div>
                     <div className="mt-1.5">
                       <span
                         className={cn(
@@ -1307,7 +1330,8 @@ export default function StockDetailsPage({
                 )}
                 <button
                   type="button"
-                  onClick={() => handleToggleWatchlist()}
+                  onClick={() => void handleToggleWatchlist()}
+                  disabled={isWatchlistActionPending}
                   aria-label={isWatchlisted ? "Remove from watchlist" : "Add to watchlist"}
                   className="group flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-gray-90/80 active:scale-95 dark:hover:bg-white/10 cursor-pointer"
                 >
@@ -1324,66 +1348,23 @@ export default function StockDetailsPage({
 
               {/* Desktop Performance Metrics: next to logo/heading in top row */}
               <div className="hidden lg:flex items-center gap-5 xl:gap-8 text-right">
-                <div>
-                  <p className="text-[11px] text-gray-20 dark:text-gray-400">Today</p>
-                  <p
-                    className={cn(
-                      "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                      performance.today >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                    )}
-                  >
-                    {performance.today >= 0 ? "+" : ""}
-                    {performance.today.toFixed(2)}%
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-gray-20 dark:text-gray-400">7 Days</p>
-                  <p
-                    className={cn(
-                      "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                      performance.days7 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                    )}
-                  >
-                    {performance.days7 >= 0 ? "+" : ""}
-                    {performance.days7.toFixed(2)}%
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-gray-20 dark:text-gray-400">30 Days</p>
-                  <p
-                    className={cn(
-                      "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                      performance.days30 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                    )}
-                  >
-                    {performance.days30 >= 0 ? "+" : ""}
-                    {performance.days30.toFixed(2)}%
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-gray-20 dark:text-gray-400">90 Days</p>
-                  <p
-                    className={cn(
-                      "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                      performance.days90 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                    )}
-                  >
-                    {performance.days90 >= 0 ? "+" : ""}
-                    {performance.days90.toFixed(2)}%
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-gray-20 dark:text-gray-400">180 Days</p>
-                  <p
-                    className={cn(
-                      "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
-                      performance.days180 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                    )}
-                  >
-                    {performance.days180 >= 0 ? "+" : ""}
-                    {performance.days180.toFixed(2)}%
-                  </p>
-                </div>
+                {performanceColumns.map(({ label, value }) => (
+                  <div key={label}>
+                    <p className="text-[11px] text-gray-20 dark:text-gray-400">{label}</p>
+                    <p
+                      className={cn(
+                        "mt-0.5 text-xs font-bold tabular-nums sm:text-sm",
+                        value === null
+                          ? "text-gray-400 dark:text-gray-500"
+                          : value >= 0
+                            ? "text-emerald-500 dark:text-emerald-400"
+                            : "text-rose-500 dark:text-rose-400",
+                      )}
+                    >
+                      {value === null ? "—" : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -1394,20 +1375,36 @@ export default function StockDetailsPage({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
               {/* Left Column: Price & 24h Change Pill */}
               <div>
-                <p
-                  className={cn(
-                    "text-2xl font-bold tabular-nums sm:text-3xl transition-colors duration-200",
-                    realtime.direction === "up"
-                      ? "text-emerald-500"
-                      : realtime.direction === "down"
-                        ? "text-rose-500"
-                        : isPositive
-                          ? "text-emerald-500 dark:text-emerald-400"
-                          : "text-rose-500",
+                <div className="flex items-center gap-2">
+                  <p
+                    className={cn(
+                      "text-2xl font-bold tabular-nums sm:text-3xl transition-colors duration-200",
+                      realtime.direction === "up"
+                        ? "text-emerald-500"
+                        : realtime.direction === "down"
+                          ? "text-rose-500"
+                          : isPositive
+                            ? "text-emerald-500 dark:text-emerald-400"
+                            : "text-rose-500",
+                    )}
+                  >
+                    {formatDisplayedPrice(currentPrice)}
+                  </p>
+                  {localCurrency !== "USD" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDisplayCurrency((currency) =>
+                          currency === "LOCAL" ? "USD" : "LOCAL",
+                        )
+                      }
+                      className="cursor-pointer rounded-full border border-gray-80 bg-white/80 px-2 py-1 text-[10px] font-bold text-gray-30 transition hover:border-primary-70 hover:text-primary-60 dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:text-white"
+                      aria-label={`Show price in ${isLocalDisplay ? "USD" : localCurrency}`}
+                    >
+                      {isLocalDisplay ? "USD" : localCurrency}
+                    </button>
                   )}
-                >
-                  {formatUsd(currentPrice)}
-                </p>
+                </div>
                 <div className="mt-1.5">
                   <span
                     className={cn(
@@ -1461,7 +1458,7 @@ export default function StockDetailsPage({
                   <div>
                     <p className="text-[11px] text-gray-20 dark:text-gray-400">24h High</p>
                     <p className="mt-0.5 text-xs font-semibold tabular-nums text-cryptoNight sm:text-sm dark:text-white">
-                      {formatUsd(high24h)}
+                      {formatDisplayedPrice(high24h)}
                     </p>
                   </div>
                   <div>
@@ -1469,19 +1466,19 @@ export default function StockDetailsPage({
                       24h Vol ({displayStockSymbol})
                     </p>
                     <p className="mt-0.5 text-xs font-semibold tabular-nums text-cryptoNight sm:text-sm dark:text-white">
-                      {formatCompactVolume(vol24h)}
+                      {vol24h > 0 ? formatCompactVolume(vol24h) : "—"}
                     </p>
                   </div>
                   <div>
                     <p className="text-[11px] text-gray-20 dark:text-gray-400">24h Low</p>
                     <p className="mt-0.5 text-xs font-semibold tabular-nums text-cryptoNight sm:text-sm dark:text-white">
-                      {formatUsd(low24h)}
+                      {formatDisplayedPrice(low24h)}
                     </p>
                   </div>
                   <div>
                     <p className="text-[11px] text-gray-20 dark:text-gray-400">24h Turnover ($)</p>
                     <p className="mt-0.5 text-xs font-semibold tabular-nums text-cryptoNight sm:text-sm dark:text-white">
-                      {formatCompactTurnover(turnover24h)}
+                      {turnover24h > 0 ? formatCompactTurnover(turnover24h) : "—"}
                     </p>
                   </div>
                 </div>
@@ -1666,7 +1663,12 @@ export default function StockDetailsPage({
             {/* 5. OHLC & MA Readout */}
             <div className="mt-3 border-t border-gray-80/60 pt-2 dark:border-white/5">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] text-gray-20 sm:text-[11px] dark:text-gray-400">
-                <span>{hoveredData?.timeStr || "Loading..."}</span>
+                <span>
+                  {hoveredData?.timeStr ||
+                    (candles.length === 0
+                      ? "Historical chart data unavailable"
+                      : "Move over the chart to inspect a candle")}
+                </span>
                 {hoveredData ? (
                   <div className="flex items-center gap-2 tabular-nums">
                     <span>
@@ -1761,6 +1763,25 @@ export default function StockDetailsPage({
               {isCandlesLoading && candles.length === 0 ? (
                 <div className="flex h-full w-full items-center justify-center">
                   <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-60 border-t-transparent" />
+                </div>
+              ) : candles.length === 0 ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-gray-80 bg-gray-95/50 px-6 text-center dark:border-white/10 dark:bg-white/[0.02]">
+                  <BarChart2 className="h-7 w-7 text-gray-400 dark:text-gray-500" />
+                  <div>
+                    <p className="text-sm font-semibold text-cryptoNight dark:text-white">
+                      Market chart unavailable
+                    </p>
+                    <p className="mt-1 max-w-sm text-xs text-gray-500 dark:text-gray-400">
+                      Verified historical price data is temporarily unavailable. We do not display generated market data.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => refetchCandles()}
+                    className="cursor-pointer rounded-lg border border-primary-60/30 px-3 py-1.5 text-xs font-semibold text-primary-60 transition hover:bg-primary-60/10"
+                  >
+                    Retry
+                  </button>
                 </div>
               ) : (
                 <StockTradingChart
@@ -1879,66 +1900,23 @@ export default function StockDetailsPage({
 
           {/* 8. 5-Column Historical Performance Table (Mobile only; desktop renders in top summary card) */}
           <section className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar rounded-2xl border border-gray-80 bg-white/80 p-2 sm:p-3 text-center shadow-sm backdrop-blur dark:border-white/10 dark:bg-secondary-50/70 dark:shadow-none lg:hidden">
-            <div className="min-w-[50px] flex-1">
-              <p className="text-[9px] text-gray-20 sm:text-xs dark:text-gray-40">Today</p>
-              <p
-                className={cn(
-                  "mt-0.5 text-[10px] min-[360px]:text-[11px] font-bold tabular-nums sm:mt-1 sm:text-sm",
-                  performance.today >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                )}
-              >
-                {performance.today >= 0 ? "+" : ""}
-                {performance.today.toFixed(2)}%
-              </p>
-            </div>
-            <div className="min-w-[50px] flex-1">
-              <p className="text-[9px] text-gray-20 sm:text-xs dark:text-gray-40">7 Days</p>
-              <p
-                className={cn(
-                  "mt-0.5 text-[10px] min-[360px]:text-[11px] font-bold tabular-nums sm:mt-1 sm:text-sm",
-                  performance.days7 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                )}
-              >
-                {performance.days7 >= 0 ? "+" : ""}
-                {performance.days7.toFixed(2)}%
-              </p>
-            </div>
-            <div className="min-w-[50px] flex-1">
-              <p className="text-[9px] text-gray-20 sm:text-xs dark:text-gray-40">30 Days</p>
-              <p
-                className={cn(
-                  "mt-0.5 text-[10px] min-[360px]:text-[11px] font-bold tabular-nums sm:mt-1 sm:text-sm",
-                  performance.days30 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                )}
-              >
-                {performance.days30 >= 0 ? "+" : ""}
-                {performance.days30.toFixed(2)}%
-              </p>
-            </div>
-            <div className="min-w-[50px] flex-1">
-              <p className="text-[9px] text-gray-20 sm:text-xs dark:text-gray-40">90 Days</p>
-              <p
-                className={cn(
-                  "mt-0.5 text-[10px] min-[360px]:text-[11px] font-bold tabular-nums sm:mt-1 sm:text-sm",
-                  performance.days90 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                )}
-              >
-                {performance.days90 >= 0 ? "+" : ""}
-                {performance.days90.toFixed(2)}%
-              </p>
-            </div>
-            <div className="min-w-[50px] flex-1">
-              <p className="text-[9px] text-gray-20 sm:text-xs dark:text-gray-40">180 Days</p>
-              <p
-                className={cn(
-                  "mt-0.5 text-[10px] min-[360px]:text-[11px] font-bold tabular-nums sm:mt-1 sm:text-sm",
-                  performance.days180 >= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400",
-                )}
-              >
-                {performance.days180 >= 0 ? "+" : ""}
-                {performance.days180.toFixed(2)}%
-              </p>
-            </div>
+            {performanceColumns.map(({ label, value }) => (
+              <div key={label} className="min-w-[50px] flex-1">
+                <p className="text-[9px] text-gray-20 sm:text-xs dark:text-gray-40">{label}</p>
+                <p
+                  className={cn(
+                    "mt-0.5 text-[10px] min-[360px]:text-[11px] font-bold tabular-nums sm:mt-1 sm:text-sm",
+                    value === null
+                      ? "text-gray-400 dark:text-gray-500"
+                      : value >= 0
+                        ? "text-emerald-500 dark:text-emerald-400"
+                        : "text-rose-500 dark:text-rose-400",
+                  )}
+                >
+                  {value === null ? "—" : `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`}
+                </p>
+              </div>
+            ))}
           </section>
 
           {/* 9 & 10. Position & Activity Grid (side-by-side on lg, stacked on mobile) */}
@@ -2193,6 +2171,7 @@ export default function StockDetailsPage({
             stocks={stocks}
             currentSymbol={underlyingTicker}
             watchlist={watchlist}
+            watchlistItems={watchlistItems}
             onToggleWatchlist={handleToggleWatchlist}
             currentLivePrice={currentPrice}
           />
@@ -2709,8 +2688,10 @@ function StockResearchContent({
     const fallback = (ticker && COMPANY_FINANCIAL_FALLBACKS[ticker]) || {};
 
     // 1. Market Cap
-    let marketCapValue = fallback.marketCap || "—";
-    if (officialProfile?.marketCap && officialProfile.marketCap > 0) {
+    let marketCapValue = "—";
+    if (officialProfile?.currency && officialProfile.currency !== "USD") {
+      marketCapValue = "—";
+    } else if (officialProfile?.currency === "USD" && officialProfile.ticker?.toUpperCase() === ticker?.toUpperCase() && officialProfile.marketCap && Number.isFinite(officialProfile.marketCap) && officialProfile.marketCap > 0) {
       const mc = officialProfile.marketCap;
       if (mc >= 1_000_000) {
         marketCapValue = `$${(mc / 1_000_000).toFixed(2)} Trillion`;
@@ -3200,7 +3181,7 @@ function StockResearchContent({
 
   const rawMarketCap = officialProfile?.marketCap;
   let marketCapDisplay = "—";
-  if (rawMarketCap && Number(rawMarketCap) > 0) {
+  if (officialProfile?.currency === "USD" && officialProfile.ticker?.toUpperCase() === ticker?.toUpperCase() && rawMarketCap && Number.isFinite(rawMarketCap) && rawMarketCap > 0) {
     const cap = Number(rawMarketCap);
     if (cap >= 1_000_000) {
       marketCapDisplay = `$${(cap / 1_000_000).toFixed(2)} Trillion`;

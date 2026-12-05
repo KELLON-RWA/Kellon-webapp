@@ -7,7 +7,11 @@ export function getFeaturedStocks(listings: StockListing[]) {
   const companies = new Map<string, StockListing>();
   for (const listing of listings) {
     if (isRwaStockListing(listing)) continue;
-    const ticker = getUnderlyingTicker(listing.symbol, listing.provider);
+    const ticker = getUnderlyingTicker(
+      listing.symbol,
+      listing.provider,
+      listing.ticker,
+    );
     if (ticker && !companies.has(ticker)) companies.set(ticker, listing);
   }
   return [...companies.entries()].slice(0, 5).map(([ticker, listing]) => ({

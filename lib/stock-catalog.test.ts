@@ -31,4 +31,9 @@ describe("getUnderlyingTicker", () => {
   it("does not strip ON from unrelated tickers when provider is not ondo", () => {
     expect(getUnderlyingTicker("AON")).toBe("AON");
   });
+
+  it("uses the catalogue ticker for prefixed provider execution symbols", () => {
+    expect(getUnderlyingTicker("gMTNN", "getequity_base", "MTNN")).toBe("MTNN");
+    expect(getUnderlyingTicker("gGTCO", "getequity_base", "GTCO")).toBe("GTCO");
+  });
 });

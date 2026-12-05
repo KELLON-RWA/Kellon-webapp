@@ -74,10 +74,10 @@ export type StockTradingData = {
   };
   performance: {
     today: number;
-    days7: number;
-    days30: number;
-    days90: number;
-    days180: number;
+    days7: number | null;
+    days30: number | null;
+    days90: number | null;
+    days180: number | null;
   };
 };
 
@@ -100,6 +100,11 @@ export const stockResearchService = {
   getFinnhubMarketData(symbol: string) {
     return getJson<FinnhubMarketData>(
       `/api/market/stocks/${encodeURIComponent(symbol)}`,
+    );
+  },
+  getMarketCaps(symbols: string[]) {
+    return getJson<{ marketCaps: Record<string, number | null>; source: "Finnhub" }>(
+      `/api/market/stock-market-caps?${new URLSearchParams({ symbols: symbols.join(",") })}`,
     );
   },
   getCompanyNews(symbol: string, name: string, limit?: number) {

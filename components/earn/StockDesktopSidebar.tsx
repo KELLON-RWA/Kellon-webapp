@@ -11,7 +11,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import type { StockListing } from "@/services/api/stocks";
+import type { StockListing, StockWatchlistItem } from "@/services/api/stocks";
 import { getStockCharts } from "@/components/earn/StockSparkline";
 import {
   getDisplayStockName,
@@ -28,7 +28,8 @@ interface StockDesktopSidebarProps {
   stocks: StockListing[];
   currentSymbol: string;
   watchlist: Set<string>;
-  onToggleWatchlist: (ticker: string) => void;
+  watchlistItems: StockWatchlistItem[];
+  onToggleWatchlist: (listing: StockListing) => void | Promise<void>;
   className?: string;
   currentLivePrice?: number;
 }
@@ -36,10 +37,24 @@ interface StockDesktopSidebarProps {
 type TabType = "all" | "watchlist";
 type MoverFilterType = "all" | "gainers" | "losers";
 
+type EnrichedStock = {
+  stock: StockListing;
+  ticker: string;
+  displaySymbol: string;
+  displayName: string;
+  logoUrl?: string;
+  price: number;
+  change: number;
+  isStarred: boolean;
+  isCurrent: boolean;
+  isTradeable: boolean;
+};
+
 export default function StockDesktopSidebar({
   stocks,
   currentSymbol,
   watchlist,
+  watchlistItems,
   onToggleWatchlist,
   className = "",
   currentLivePrice,
@@ -54,7 +69,7 @@ export default function StockDesktopSidebar({
   const uniqueStocks = useMemo(() => {
     const map = new Map<string, StockListing>();
     for (const stock of stocks) {
-      const ticker = getUnderlyingTicker(stock.symbol, stock.provider);
+      const ticker = getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker);
       if (!map.has(ticker)) {
         map.set(ticker, stock);
       } else {
@@ -79,7 +94,7 @@ export default function StockDesktopSidebar({
   const marketSymbols = useMemo(
     () =>
       uniqueStocks
-        .map((s) => getUnderlyingTicker(s.symbol, s.provider))
+        .map((s) => getUnderlyingTicker(s.symbol, s.provider, s.ticker))
         .slice(0, 20),
     [uniqueStocks],
   );
@@ -92,12 +107,16 @@ export default function StockDesktopSidebar({
   });
 
   // Enriched stock items with price & calculated 24h change
-  const enrichedStocks = useMemo(() => {
+  const enrichedStocks = useMemo<EnrichedStock[]>(() => {
     return uniqueStocks.map((stock) => {
-      const ticker = getUnderlyingTicker(stock.symbol, stock.provider);
+      const ticker = getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker);
       const yahooChange = chartData?.changes[ticker];
       const change = getListingChange(stock, yahooChange) ?? 0;
-      const displaySymbol = getDisplayStockSymbol(stock.symbol, stock.provider);
+      const displaySymbol = getDisplayStockSymbol(
+        stock.symbol,
+        stock.provider,
+        stock.ticker,
+      );
       const displayName = getDisplayStockName(stock.name);
       const logoUrl = getStockLogoUrl(displaySymbol, stock.logoUrl);
       const isStarred = watchlist.has(ticker);
@@ -119,17 +138,57 @@ export default function StockDesktopSidebar({
         change,
         isStarred,
         isCurrent,
+        isTradeable: !stock.isTradingHalted,
       };
     });
   }, [uniqueStocks, chartData, watchlist, normalizedCurrentSymbol, currentLivePrice]);
 
+  // The API intentionally retains entries that are no longer listed. Keep them
+  // visible in the Watchlist tab rather than silently dropping a user's saved stock.
+  const persistedWatchlistStocks = useMemo<EnrichedStock[]>(() => {
+    const catalogByTicker = new Map(enrichedStocks.map((item) => [item.ticker, item]));
+
+    return watchlistItems.map((entry) => {
+      const ticker = entry.ticker.trim().toUpperCase();
+      const catalogEntry = catalogByTicker.get(ticker);
+      if (catalogEntry) {
+        return { ...catalogEntry, isStarred: true, isTradeable: entry.tradeable };
+      }
+
+      const stock: StockListing = {
+        symbol: entry.symbol,
+        ticker: entry.ticker,
+        name: entry.name,
+        price: Number(entry.price) || 0,
+        currency: entry.currency,
+        change24hPercentage: entry.change24h,
+        logoUrl: entry.logoUrl,
+        categories: entry.categories,
+        provider: entry.provider,
+        isTradingHalted: !entry.tradeable,
+      };
+      const displaySymbol = entry.displayTicker || entry.ticker;
+
+      return {
+        stock,
+        ticker,
+        displaySymbol,
+        displayName: getDisplayStockName(entry.name),
+        logoUrl: getStockLogoUrl(displaySymbol, entry.logoUrl),
+        price: Number(entry.price) || 0,
+        change: Number(entry.change24h) || 0,
+        isStarred: true,
+        isCurrent: ticker === normalizedCurrentSymbol,
+        isTradeable: entry.tradeable,
+      };
+    });
+  }, [enrichedStocks, watchlistItems, normalizedCurrentSymbol]);
+
   // Filter Box 1 stocks based on search and All/Watchlist tab
   const filteredStocks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return enrichedStocks.filter((item) => {
-      if (activeTab === "watchlist" && !item.isStarred) {
-        return false;
-      }
+    const source = activeTab === "watchlist" ? persistedWatchlistStocks : enrichedStocks;
+    return source.filter((item) => {
       if (q) {
         const matchesSymbol = item.ticker.toLowerCase().includes(q);
         const matchesName = item.displayName.toLowerCase().includes(q);
@@ -137,7 +196,7 @@ export default function StockDesktopSidebar({
       }
       return true;
     });
-  }, [enrichedStocks, activeTab, searchQuery]);
+  }, [enrichedStocks, persistedWatchlistStocks, activeTab, searchQuery]);
 
   // Box 2: Top Movers (filtered by All, Gainers, or Losers)
   const topMovers = useMemo(() => {
@@ -160,8 +219,8 @@ export default function StockDesktopSidebar({
   }, [enrichedStocks, moverFilter]);
 
   const watchlistCount = useMemo(
-    () => enrichedStocks.filter((s) => s.isStarred).length,
-    [enrichedStocks],
+    () => watchlistItems.length,
+    [watchlistItems],
   );
 
   return (
@@ -269,7 +328,7 @@ export default function StockDesktopSidebar({
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        onToggleWatchlist(item.ticker);
+                        void onToggleWatchlist(item.stock);
                       }}
                       className="p-0.5 text-gray-400 transition hover:scale-110 hover:text-amber-400"
                     >
@@ -297,6 +356,11 @@ export default function StockDesktopSidebar({
                           <span className="truncate text-xs font-bold text-cryptoNight dark:text-white">
                             {item.ticker}
                           </span>
+                          {!item.isTradeable && (
+                            <span className="rounded bg-amber-500/10 px-1 py-0.5 text-[8px] font-semibold text-amber-700 dark:text-amber-300">
+                              Unavailable
+                            </span>
+                          )}
                         </div>
                         <p className="max-w-[110px] truncate text-[10px] text-gray-20 dark:text-gray-400">
                           {item.displayName}

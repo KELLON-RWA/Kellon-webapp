@@ -67,6 +67,11 @@ describe("getStockProviderLabel", () => {
 });
 
 describe("getDisplayStockName", () => {
+  it("removes parenthesized tokenization provider labels", () => {
+    expect(getDisplayStockName("C3.ai (Ondo Tokenized)")).toBe("C3.ai");
+    expect(getDisplayStockName("Example (Other Provider Tokenized Stock)")).toBe("Example");
+    expect(getDisplayStockName("Example (Class A)")).toBe("Example (Class A)");
+  });
   it("replaces xStock, Ondo Stock, Ondo Tokenized Stock, bStock, and cStock with Tokenized Stock", () => {
     expect(getDisplayStockName("Anthropic xStock")).toBe("Anthropic Tokenized Stock");
     expect(getDisplayStockName("Berkshire Hathaway xStock")).toBe("Berkshire Hathaway Tokenized Stock");

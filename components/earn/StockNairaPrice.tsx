@@ -1,6 +1,7 @@
 "use client";
 
 import { useExchangeRate } from "@/hooks/use-exchange-rate";
+import { useDetectCountry } from "@/hooks/use-detect-country";
 import { formatCurrencyAmount } from "@/lib/dashboard-utils";
 import { cn } from "@/lib/utils";
 
@@ -13,12 +14,14 @@ export default function StockNairaPrice({
   usdPrice,
   className,
 }: StockNairaPriceProps) {
-  const { exchangeRate, isRateLoading } = useExchangeRate("NGN", null);
+  const { currencyCode } = useDetectCountry();
+  const localCurrency = currencyCode || "USD";
+  const { exchangeRate, isRateLoading } = useExchangeRate(localCurrency, null);
 
   if (isRateLoading || exchangeRate <= 0 || !Number.isFinite(usdPrice)) {
     return (
       <p className={cn("text-xs text-gray-30 dark:text-gray-40", className)}>
-        Converting to NGN...
+        Converting to {localCurrency}...
       </p>
     );
   }
@@ -30,7 +33,7 @@ export default function StockNairaPrice({
         className,
       )}
     >
-      Approximately {formatCurrencyAmount(usdPrice * exchangeRate, "NGN")}
+      Approximately {formatCurrencyAmount(usdPrice * exchangeRate, localCurrency)}
     </p>
   );
 }

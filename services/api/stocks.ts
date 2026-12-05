@@ -13,6 +13,8 @@ export interface StockListing {
   change?: number | string;
   logoUrl?: string;
   category?: string;
+  /** Catalogue category ids assigned to this underlying instrument. */
+  categories?: string[];
   provider: string;
   /** Settlement network supplied by newer stock providers. */
   settlementChain?: string;
@@ -36,6 +38,29 @@ export interface StockListing {
   tradeKey?: string;
   /** Annual percentage yield for RWA vaults, treasury funds, and yielding instruments. */
   apy?: number | string;
+}
+
+export interface StockWatchlistItem {
+  ticker: string;
+  displayTicker?: string;
+  name: string;
+  logoUrl?: string;
+  region?: string;
+  assetClass?: string;
+  categories?: string[];
+  provider: string;
+  symbol: string;
+  price: number;
+  currency: string;
+  change24h?: number | string;
+  tradeable: boolean;
+  addedAt: string;
+}
+
+export interface StockWatchlistMutationResult {
+  created?: boolean;
+  removed?: boolean;
+  ticker: string;
 }
 
 const RWA_CATEGORIES = new Set([
@@ -313,6 +338,36 @@ export const stocksService = {
       { signed: false },
     );
     return handleResponse<StockListing[]>(res);
+  },
+
+  /** A user's persisted watchlist, including the venue they last chose for each ticker. */
+  async getWatchlist(): Promise<ApiResponse<StockWatchlistItem[]>> {
+    const res = await apiFetch("/api/stocks/watchlist", { method: "GET" });
+    return handleResponse<StockWatchlistItem[]>(res);
+  },
+
+  async addToWatchlist(params: {
+    symbol: string;
+    ticker?: string;
+    provider?: string;
+  }): Promise<ApiResponse<StockWatchlistMutationResult>> {
+    const res = await apiFetch("/api/stocks/watchlist", {
+      method: "POST",
+      body: JSON.stringify(params),
+    });
+    return handleResponse<StockWatchlistMutationResult>(res);
+  },
+
+  async removeFromWatchlist(
+    symbol: string,
+    provider?: string,
+  ): Promise<ApiResponse<StockWatchlistMutationResult>> {
+    const query = provider ? `?provider=${encodeURIComponent(provider)}` : "";
+    const res = await apiFetch(
+      `/api/stocks/watchlist/${encodeURIComponent(symbol)}${query}`,
+      { method: "DELETE" },
+    );
+    return handleResponse<StockWatchlistMutationResult>(res);
   },
 
   /** The price a trade is actually built against, as opposed to the listing snapshot. */

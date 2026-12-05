@@ -32,11 +32,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getActiveChainKey, getActiveChains } from "@/lib/chains";
+import { formatCurrencyAmount } from "@/lib/dashboard-utils";
 import { getCompanyLogoUrl } from "@/lib/stock-branding";
 import { getUnderlyingTicker } from "@/lib/stock-catalog";
 export { getUnderlyingTicker } from "@/lib/stock-catalog";
 import { cn } from "@/lib/utils";
+import { useDetectCountry } from "@/hooks/use-detect-country";
+import { useExchangeRate } from "@/hooks/use-exchange-rate";
 import { yieldService, type YieldActionType } from "@/services/api/yield";
+import { stockResearchService } from "@/services/api/stock-research";
 import {
   isRwaStockListing,
   stocksService,
@@ -60,7 +64,6 @@ const StockActionDialog = dynamic(() => import("./StockActionDialog"), {
 });
 import {
   formatApy,
-  formatMetricUsd,
   formatUsd,
   getPositionValue,
   getProtocolName,
@@ -73,11 +76,25 @@ interface EarnPageProps {
 }
 
 type EarnCategory = "yield" | "stocks" | "rwa";
-type StockSortKey = "name" | "price" | "change";
+type StockSortKey = "name" | "price" | "change" | "marketCap";
 type NetworkFilterOption = { id: string; label: string; count: number };
 
 const STOCKS_PER_DESKTOP_PAGE = 15;
 const YIELD_OPPORTUNITIES_PER_PAGE = 15;
+
+function formatMarketCap(marketCapMillions: number | null | undefined): string {
+  if (!marketCapMillions || !Number.isFinite(marketCapMillions)) {
+    return "—";
+  }
+  const marketCap = marketCapMillions * 1_000_000;
+  if (marketCap >= 1_000_000_000_000) {
+    return `$${(marketCap / 1_000_000_000_000).toFixed(2)}T`;
+  }
+  if (marketCap >= 1_000_000_000) {
+    return `$${(marketCap / 1_000_000_000).toFixed(2)}B`;
+  }
+  return `$${(marketCap / 1_000_000).toFixed(2)}M`;
+}
 
 function getRequestedStockPage(page: string | null): number {
   const parsedPage = Number(page);
@@ -205,20 +222,23 @@ export function getDisplayStockSymbolParts(
 export function getDisplayStockSymbol(
   symbol: string,
   provider?: string,
+  ticker?: string,
 ): string {
-  return getUnderlyingTicker(symbol, provider);
+  return getUnderlyingTicker(symbol, provider, ticker);
 }
 
 export function StockSymbol({
   symbol,
   provider,
+  ticker,
 }: {
   symbol: string;
   provider?: string;
+  ticker?: string;
 }) {
   return (
     <span className="whitespace-nowrap">
-      {getDisplayStockSymbol(symbol, provider)}
+      {getDisplayStockSymbol(symbol, provider, ticker)}
     </span>
   );
 }
@@ -318,6 +338,7 @@ function NetworkFilterMenu({
 export function getDisplayStockName(name: string): string {
   if (!name) return "";
   let formatted = name
+    .replace(/\s*\([^()]*\btokenized(?:\s+stock)?\s*\)\s*$/i, "")
     .replace(/\s+ondo[-\s]+(?:tokenized[-\s]+)?stock$/i, " Tokenized Stock")
     .replace(/\s+ondo[-\s]+stock$/i, " Tokenized Stock")
     .replace(/\s+[bcx][-\s]*stock$/i, " Tokenized Stock")
@@ -377,7 +398,7 @@ export function StockLogo({
             src={src || fallbackSrc}
             alt={`${symbol} logo`}
             className={cn(
-              "absolute inset-0 h-full w-full rounded-full object-cover scale-[1.28] transition-transform",
+              "absolute inset-0 h-full w-full rounded-full object-cover scale-150 transition-transform",
             )}
             data-fallback-src={fallbackSrc}
             onError={(event) => {
@@ -515,6 +536,7 @@ function YieldOpportunitySkeleton() {
 
 function StockListSkeleton({ category }: { category: "stocks" | "rwa" }) {
   const rows = Array.from({ length: 8 });
+  const isRwa = category === "rwa";
 
   return (
     <div
@@ -525,7 +547,7 @@ function StockListSkeleton({ category }: { category: "stocks" | "rwa" }) {
       <div className="md:hidden">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 px-1 pb-2 text-[11px] font-semibold text-gray-30 dark:text-gray-40">
           <span>Name</span>
-          <span>Price | 24h change</span>
+          <span>{isRwa ? "Price | Yield / APY" : "Price | 24h change"}</span>
         </div>
         <div className="space-y-1">
           {rows.map((_, index) => (
@@ -549,18 +571,29 @@ function StockListSkeleton({ category }: { category: "stocks" | "rwa" }) {
         </div>
       </div>
       <div className="hidden overflow-hidden rounded-2xl border border-gray-80 dark:border-white/10 md:block">
-        <div className="grid grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr_5rem] gap-4 border-b border-gray-80 px-5 py-3 text-[11px] font-semibold text-gray-30 dark:border-white/10 dark:text-gray-40">
+        <div
+          className={cn(
+            "grid gap-4 border-b border-gray-80 px-5 py-3 text-[11px] font-semibold text-gray-30 dark:border-white/10 dark:text-gray-40",
+            isRwa
+              ? "grid-cols-[minmax(0,2fr)_1fr_1fr_5rem]"
+              : "grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr_5rem]",
+          )}
+        >
           <span>Name</span>
           <span className="text-right">Price</span>
-          <span className="text-right">24h change</span>
-          <span>Last 24h</span>
-          <span>Provider</span>
+          <span className="text-right">{isRwa ? "Yield / APY" : "24h change"}</span>
+          {!isRwa ? <><span>Market cap</span><span>Last 24h</span></> : null}
           <span />
         </div>
         {rows.map((_, index) => (
           <div
             key={index}
-            className="grid grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr_5rem] items-center gap-4 border-b border-gray-80 px-5 py-3.5 last:border-b-0 dark:border-white/10"
+            className={cn(
+              "grid items-center gap-4 border-b border-gray-80 px-5 py-3.5 last:border-b-0 dark:border-white/10",
+              isRwa
+                ? "grid-cols-[minmax(0,2fr)_1fr_1fr_5rem]"
+                : "grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr_5rem]",
+            )}
           >
             <div className="flex items-center gap-3">
               <div className="h-9 w-9 animate-pulse rounded-full bg-gray-90 dark:bg-white/10" />
@@ -571,8 +604,7 @@ function StockListSkeleton({ category }: { category: "stocks" | "rwa" }) {
             </div>
             <div className="ml-auto h-3 w-16 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
             <div className="ml-auto h-3 w-12 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
-            <div className="h-7 w-24 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
-            <div className="h-5 w-16 animate-pulse rounded-full bg-gray-90 dark:bg-white/10" />
+            {!isRwa ? <><div className="h-3 w-16 animate-pulse rounded bg-gray-90 dark:bg-white/10" /><div className="h-7 w-24 animate-pulse rounded bg-gray-90 dark:bg-white/10" /></> : null}
             <div className="h-8 w-14 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
           </div>
         ))}
@@ -590,10 +622,22 @@ type BalanceSummaryStat = {
 function MobileBalanceSummary({
   label,
   value,
+  secondaryValue,
+  flag,
+  currency,
+  localCurrency,
+  canToggleCurrency,
+  onToggleCurrency,
   stats,
 }: {
   label: string;
   value: string;
+  secondaryValue?: string;
+  flag: string;
+  currency: string;
+  localCurrency: string;
+  canToggleCurrency: boolean;
+  onToggleCurrency: () => void;
   stats: BalanceSummaryStat[];
 }) {
   return (
@@ -601,12 +645,22 @@ function MobileBalanceSummary({
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(138,22,133,0.18),transparent_48%),linear-gradient(115deg,rgba(255,255,255,0.7),rgba(246,232,242,0.42)_48%,rgba(255,255,255,0.16))] dark:bg-[radial-gradient(circle_at_16%_0%,rgba(193,92,165,0.42),transparent_52%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%)]" />
 
       <div className="relative">
-        <p className="text-[10px] font-semibold uppercase text-gray-30 dark:text-gray-40">
-          {label}
-        </p>
+        <PortfolioCurrencyLabel
+          label={label}
+          flag={flag}
+          currency={currency}
+          localCurrency={localCurrency}
+          canToggleCurrency={canToggleCurrency}
+          onToggleCurrency={onToggleCurrency}
+        />
         <p className="mt-2 truncate text-2xl font-extrabold text-cryptoNight tabular-nums min-[360px]:text-3xl dark:text-white">
           {value}
         </p>
+        {secondaryValue ? (
+          <p className="mt-1 text-xs font-semibold text-gray-20 dark:text-gray-40">
+            {secondaryValue}
+          </p>
+        ) : null}
 
         <div
           className={cn(
@@ -644,10 +698,48 @@ function MobileBalanceSummary({
   );
 }
 
+function PortfolioCurrencyLabel({
+  label,
+  flag,
+  currency,
+  localCurrency,
+  canToggleCurrency,
+  onToggleCurrency,
+}: {
+  label: string;
+  flag: string;
+  currency: string;
+  localCurrency: string;
+  canToggleCurrency: boolean;
+  onToggleCurrency: () => void;
+}) {
+  return (
+    <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-black/10 bg-white/80 px-3 py-1.5 text-[10px] font-bold tracking-tight text-gray-20 shadow-sm shadow-primary-90/20 dark:border-white/10 dark:bg-white/10 dark:text-white/75 dark:shadow-none">
+      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-primary-99 text-[11px] leading-none dark:border-white/10 dark:bg-transparent">
+        {flag}
+      </span>
+      <span className="truncate">{label} ({currency})</span>
+      {canToggleCurrency ? (
+        <button
+          type="button"
+          onClick={onToggleCurrency}
+          aria-label={`Show portfolio value in ${currency === "USD" ? localCurrency : "USD"}`}
+          className="ml-1 shrink-0 cursor-pointer rounded-full border border-black/10 bg-primary-99 px-1.5 py-0.5 text-[9px] font-bold text-primary-50 transition hover:border-black/20 hover:text-primary-30 dark:border-white/10 dark:bg-white/5 dark:text-primary-80 dark:hover:text-primary-90"
+        >
+          {currency === "USD" ? localCurrency : "USD"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function EarnPage({ profile }: EarnPageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isConnected } = useRealtime();
+  const { currencyCode: localCurrency, flag } = useDetectCountry();
+  const { exchangeRate: localExchangeRate, isRateLoading: isLocalRateLoading } =
+    useExchangeRate(localCurrency, null);
   const marketEtfsRef = useRef<HTMLDivElement>(null);
   const mobileYieldSearchInputRef = useRef<HTMLInputElement>(null);
   const desktopYieldSearchInputRef = useRef<HTMLInputElement>(null);
@@ -664,6 +756,10 @@ export default function EarnPage({ profile }: EarnPageProps) {
   const [yieldPage, setYieldPage] = useState(1);
   const [isStockSearchOpen, setIsStockSearchOpen] = useState(false);
   const [stockSearchQuery, setStockSearchQuery] = useState("");
+  const [stockDisplayCurrency, setStockDisplayCurrency] = useState<
+    "LOCAL" | "USD"
+  >("LOCAL");
+  const [stockCategory, setStockCategory] = useState("all");
   const [rwaCategory, setRwaCategory] = useState("All RWAs");
   const [isYieldSearchOpen, setIsYieldSearchOpen] = useState(false);
   const [yieldSearchQuery, setYieldSearchQuery] = useState("");
@@ -674,6 +770,34 @@ export default function EarnPage({ profile }: EarnPageProps) {
     stock?: StockListing | null;
     holding?: StockPortfolioHolding | null;
   } | null>(null);
+
+  const isShowingLocalStockPrices =
+    stockDisplayCurrency === "LOCAL" &&
+    localCurrency !== "USD" &&
+    !isLocalRateLoading &&
+    localExchangeRate > 0;
+
+  const formatStockPrice = (price: number) =>
+    isShowingLocalStockPrices
+      ? formatCurrencyAmount(price * localExchangeRate, localCurrency)
+      : formatUsd(price);
+  const portfolioCurrency = isShowingLocalStockPrices ? localCurrency : "USD";
+  const canTogglePortfolioCurrency = localCurrency !== "USD";
+  const togglePortfolioCurrency = () =>
+    setStockDisplayCurrency((currency) =>
+      currency === "LOCAL" ? "USD" : "LOCAL",
+    );
+  const formatPortfolioValue = (amountUsd: number) =>
+    isShowingLocalStockPrices
+      ? formatCurrencyAmount(amountUsd * localExchangeRate, localCurrency)
+      : formatUsd(amountUsd);
+  const formatSecondaryPortfolioValue = (amountUsd: number) => {
+    if (isShowingLocalStockPrices) return formatUsd(amountUsd);
+    if (localCurrency !== "USD" && !isLocalRateLoading && localExchangeRate > 0) {
+      return formatCurrencyAmount(amountUsd * localExchangeRate, localCurrency);
+    }
+    return undefined;
+  };
   const {
     data: opportunities = [],
     isLoading: opportunitiesLoading,
@@ -688,6 +812,14 @@ export default function EarnPage({ profile }: EarnPageProps) {
     refetchInterval: isConnected ? 120_000 : 30_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+  });
+
+  const { data: stockCatalog } = useQuery({
+    queryKey: ["stock-catalog"],
+    queryFn: async () => (await stocksService.getCatalog()).data,
+    enabled: activeTab === "stocks" || activeTab === "rwa",
+    staleTime: 5 * 60_000,
+    gcTime: 15 * 60_000,
   });
 
   const {
@@ -754,7 +886,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
     const stock = stocks.find(
       (item) =>
         (item.symbol.toLowerCase() === stockSymbol.toLowerCase() ||
-          getUnderlyingTicker(item.symbol, item.provider) ===
+          getUnderlyingTicker(item.symbol, item.provider, item.ticker) ===
             getUnderlyingTicker(stockSymbol, provider || undefined)) &&
         (!provider || item.provider.toLowerCase() === provider.toLowerCase()),
     );
@@ -916,7 +1048,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
     const listingsByTicker = new Map<string, StockListing>();
 
     categoryStocks.forEach((stock) => {
-      const ticker = getUnderlyingTicker(stock.symbol, stock.provider);
+      const ticker = getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker);
 
       // A ticker is a single product in the catalog. Provider listings are
       // retained for the trade flow, where the buyer chooses a supported route.
@@ -940,30 +1072,95 @@ export default function EarnPage({ profile }: EarnPageProps) {
 
     return [...listingsByTicker.values()];
   }, [categoryStocks]);
+  const stockCategories = useMemo(
+    () =>
+      (stockCatalog?.categories || []).filter(
+        (category) => category.section === "tradfi" && category.id !== "all",
+      ),
+    [stockCatalog],
+  );
+  const catalogCategoriesByTicker = useMemo(
+    () =>
+      new Map(
+        (stockCatalog?.instruments || []).map((instrument) => [
+          instrument.ticker.toUpperCase(),
+          instrument.categories.map((category) => category.toLowerCase()),
+        ]),
+      ),
+    [stockCatalog],
+  );
   const searchedStocks = useMemo(() => {
     const query = stockSearchQuery.trim().toLowerCase();
     const listings =
       activeTab === "rwa" && rwaCategory !== "All RWAs"
         ? unifiedStocks.filter((stock) => getRwaCategory(stock) === rwaCategory)
-        : unifiedStocks;
+        : activeTab === "stocks" && stockCategory !== "all"
+          ? unifiedStocks.filter((stock) => {
+              const ticker = getUnderlyingTicker(
+                stock.symbol,
+                stock.provider,
+                stock.ticker,
+              );
+              const categories =
+                catalogCategoriesByTicker.get(ticker) ||
+                stock.categories?.map((category) => category.toLowerCase()) ||
+                (stock.category ? [stock.category.toLowerCase()] : []);
+                [];
+              return categories.includes(stockCategory);
+            })
+          : unifiedStocks;
     if (!query) return listings;
 
     return listings.filter((stock) =>
       [
         getDisplayStockSymbol(stock.symbol, stock.provider),
-        getUnderlyingTicker(stock.symbol, stock.provider),
+        getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker),
         getDisplayStockName(stock.name),
       ].some((value) => value.toLowerCase().includes(query)),
     );
-  }, [activeTab, rwaCategory, stockSearchQuery, unifiedStocks]);
+  }, [
+    activeTab,
+    catalogCategoriesByTicker,
+    rwaCategory,
+    stockCategory,
+    stockSearchQuery,
+    unifiedStocks,
+  ]);
+  const sortMarketCapSymbols = useMemo(
+    () => activeTab === "stocks" && stockSort.key === "marketCap"
+      ? [...new Set(searchedStocks.map((stock) => getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)))]
+      : [],
+    [activeTab, stockSort.key, searchedStocks],
+  );
+  const sortMarketCapsQuery = useQuery({
+    queryKey: ["stock-market-caps-sort", sortMarketCapSymbols],
+    queryFn: async () => {
+      const caps: Record<string, number | null> = {};
+      for (let i = 0; i < sortMarketCapSymbols.length; i += 20) {
+        const result = await stockResearchService.getMarketCaps(sortMarketCapSymbols.slice(i, i + 20));
+        Object.assign(caps, result.marketCaps);
+      }
+      return caps;
+    },
+    enabled: sortMarketCapSymbols.length > 0,
+    staleTime: 60 * 60_000,
+  });
   const sortedStocks = useMemo(() => {
     const multiplier = stockSort.direction === "asc" ? 1 : -1;
     return [...searchedStocks].sort((left, right) => {
+      if (stockSort.key === "marketCap") {
+        const leftCap = sortMarketCapsQuery.data?.[getUnderlyingTicker(left.symbol, left.provider, left.ticker)];
+        const rightCap = sortMarketCapsQuery.data?.[getUnderlyingTicker(right.symbol, right.provider, right.ticker)];
+        if (leftCap == null) return rightCap == null ? 0 : 1;
+        if (rightCap == null) return -1;
+        return multiplier * (leftCap - rightCap);
+      }
       if (stockSort.key === "name") {
         const tickerOrder = getUnderlyingTicker(
           left.symbol,
           left.provider,
-        ).localeCompare(getUnderlyingTicker(right.symbol, right.provider));
+          left.ticker,
+        ).localeCompare(getUnderlyingTicker(right.symbol, right.provider, right.ticker));
         return (
           multiplier * (tickerOrder || left.symbol.localeCompare(right.symbol))
         );
@@ -979,7 +1176,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
           : getListingChange(right) || 0;
       return multiplier * (leftValue - rightValue);
     });
-  }, [searchedStocks, stockSort]);
+  }, [searchedStocks, stockSort, sortMarketCapsQuery.data]);
   const stockPageCount = Math.max(
     1,
     Math.ceil(sortedStocks.length / STOCKS_PER_DESKTOP_PAGE),
@@ -997,7 +1194,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
     () =>
       activeTab === "stocks"
         ? desktopStocks.map((stock) =>
-            getUnderlyingTicker(stock.symbol, stock.provider),
+            getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker),
           )
         : [],
     [activeTab, desktopStocks],
@@ -1013,6 +1210,27 @@ export default function EarnPage({ profile }: EarnPageProps) {
   });
   const stockCharts = chartQuery.data?.charts || {};
   const stockChartChanges = chartQuery.data?.changes || {};
+  const marketCapSymbols = useMemo(
+    () =>
+      activeTab === "stocks"
+        ? [
+            ...new Set(
+              desktopStocks.map((stock) =>
+                getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker),
+              ),
+            ),
+          ]
+        : [],
+    [activeTab, desktopStocks],
+  );
+  const marketCapsQuery = useQuery({
+    queryKey: ["stock-market-caps", marketCapSymbols],
+    queryFn: () => stockResearchService.getMarketCaps(marketCapSymbols),
+    enabled: marketCapSymbols.length > 0,
+    staleTime: 60 * 60_000,
+    gcTime: 6 * 60 * 60_000,
+  });
+  const marketCaps = marketCapsQuery.data?.marketCaps || {};
   useEffect(() => {
     setStockPage(getRequestedStockPage(searchParams.get("page")));
   }, [searchParams]);
@@ -1066,7 +1284,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
     router.replace(`/earn?${nextParams.toString()}`, { scroll: false });
   };
   const getStockDetailsHref = (stock: StockListing) => {
-    return `/earn/stocks/${encodeURIComponent(getUnderlyingTicker(stock.symbol, stock.provider))}`;
+    return `/earn/stocks/${encodeURIComponent(getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker))}`;
   };
   const prefetchStockDetails = (stock: StockListing) => {
     router.prefetch(getStockDetailsHref(stock));
@@ -1155,6 +1373,36 @@ export default function EarnPage({ profile }: EarnPageProps) {
         allLabel="All RWAs"
         filterLabel="Filter RWA by category"
         iconOnly
+      />
+    ) : null;
+  const stockCategoryFilter =
+    activeTab === "stocks" && stockCategories.length ? (
+      <NetworkFilterMenu
+        networks={stockCategories.map((category) => ({
+          id: category.id,
+          label: category.label,
+          count: unifiedStocks.filter((stock) => {
+            const ticker = getUnderlyingTicker(
+              stock.symbol,
+              stock.provider,
+              stock.ticker,
+            );
+            const categories =
+              catalogCategoriesByTicker.get(ticker) ||
+              stock.categories?.map((item) => item.toLowerCase()) ||
+              (stock.category ? [stock.category.toLowerCase()] : []);
+              [];
+            return categories.includes(category.id);
+          }).length,
+        }))}
+        value={stockCategory}
+        onValueChange={(value) => {
+          setStockCategory(value);
+          setStockPage(1);
+        }}
+        allValue="all"
+        allLabel="All"
+        filterLabel="Filter stocks by category"
       />
     ) : null;
   const isSecureSessionError =
@@ -1270,7 +1518,13 @@ export default function EarnPage({ profile }: EarnPageProps) {
             <>
               <MobileBalanceSummary
                 label="Total portfolio balance"
-                value={formatMetricUsd(totalSupplied)}
+                value={formatPortfolioValue(totalSupplied)}
+                secondaryValue={formatSecondaryPortfolioValue(totalSupplied)}
+                flag={flag}
+                currency={portfolioCurrency}
+                localCurrency={localCurrency}
+                canToggleCurrency={canTogglePortfolioCurrency}
+                onToggleCurrency={togglePortfolioCurrency}
                 stats={[
                   {
                     label: "Active pools",
@@ -1287,12 +1541,22 @@ export default function EarnPage({ profile }: EarnPageProps) {
               <section className="relative mb-8 hidden overflow-hidden rounded-2xl border border-white/70 bg-white/70 p-7 shadow-sm shadow-primary-90/30 backdrop-blur-xl md:block dark:border-white/10 dark:bg-secondary-50/40 dark:shadow-none">
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(138,22,133,0.18),transparent_48%),linear-gradient(115deg,rgba(255,255,255,0.7),rgba(246,232,242,0.42)_48%,rgba(255,255,255,0.16))] dark:bg-[radial-gradient(circle_at_16%_0%,rgba(193,92,165,0.42),transparent_52%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%)]" />
                 <div className="relative">
-                  <p className="text-xs font-light capitalize text-gray-30 dark:text-gray-40">
-                    Total portfolio balance
-                  </p>
+                  <PortfolioCurrencyLabel
+                    label="Total portfolio balance"
+                    flag={flag}
+                    currency={portfolioCurrency}
+                    localCurrency={localCurrency}
+                    canToggleCurrency={canTogglePortfolioCurrency}
+                    onToggleCurrency={togglePortfolioCurrency}
+                  />
                   <p className="mt-3 text-4xl font-extrabold tabular-nums text-cryptoNight dark:text-white">
-                    {formatUsd(totalSupplied)}
+                    {formatPortfolioValue(totalSupplied)}
                   </p>
+                  {formatSecondaryPortfolioValue(totalSupplied) ? (
+                    <p className="mt-1 text-xs font-semibold text-gray-20 dark:text-gray-40">
+                      {formatSecondaryPortfolioValue(totalSupplied)}
+                    </p>
+                  ) : null}
                   <div className="mt-8 grid max-w-xl grid-cols-2 border-t border-gray-80 pt-5 dark:border-white/10">
                     <div className="pr-6">
                       <p className="text-xs font-medium text-gray-30 dark:text-gray-40">
@@ -1642,11 +1906,17 @@ export default function EarnPage({ profile }: EarnPageProps) {
               <>
                 <MobileBalanceSummary
                   label={`${assetCategoryLabel} portfolio value`}
-                  value={formatMetricUsd(categoryPortfolio.totalPortfolioValue)}
+                  value={formatPortfolioValue(categoryPortfolio.totalPortfolioValue)}
+                  secondaryValue={formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue)}
+                  flag={flag}
+                  currency={portfolioCurrency}
+                  localCurrency={localCurrency}
+                  canToggleCurrency={canTogglePortfolioCurrency}
+                  onToggleCurrency={togglePortfolioCurrency}
                   stats={[
                     {
                       label: "Total return (PnL)",
-                      value: `${categoryPortfolio.totalUnrealizedPnL >= 0 ? "+" : ""}${formatMetricUsd(categoryPortfolio.totalUnrealizedPnL)} (${categoryPortfolio.totalUnrealizedPnLPercentage.toFixed(2)}%)`,
+                      value: `${categoryPortfolio.totalUnrealizedPnL >= 0 ? "+" : ""}${formatPortfolioValue(categoryPortfolio.totalUnrealizedPnL)} (${categoryPortfolio.totalUnrealizedPnLPercentage.toFixed(2)}%)`,
                       tone:
                         categoryPortfolio.totalUnrealizedPnL > 0
                           ? "positive"
@@ -1656,7 +1926,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                     },
                     {
                       label: "Cost basis",
-                      value: formatMetricUsd(categoryPortfolio.totalCostBasis),
+                      value: formatPortfolioValue(categoryPortfolio.totalCostBasis),
                     },
                   ]}
                 />
@@ -1667,12 +1937,22 @@ export default function EarnPage({ profile }: EarnPageProps) {
                     <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(138,22,133,0.18),transparent_48%),linear-gradient(115deg,rgba(255,255,255,0.7),rgba(246,232,242,0.42)_48%,rgba(255,255,255,0.16))] dark:bg-[radial-gradient(circle_at_16%_0%,rgba(193,92,165,0.42),transparent_52%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%)]" />
 
                     <div className="relative">
-                      <p className="text-xs font-semibold text-gray-30 dark:text-gray-40">
-                        {assetCategoryLabel} portfolio value
-                      </p>
+                      <PortfolioCurrencyLabel
+                        label={`${assetCategoryLabel} portfolio value`}
+                        flag={flag}
+                        currency={portfolioCurrency}
+                        localCurrency={localCurrency}
+                        canToggleCurrency={canTogglePortfolioCurrency}
+                        onToggleCurrency={togglePortfolioCurrency}
+                      />
                       <p className="mt-3 text-4xl font-extrabold tabular-nums text-cryptoNight dark:text-white">
-                        {formatUsd(categoryPortfolio.totalPortfolioValue)}
+                        {formatPortfolioValue(categoryPortfolio.totalPortfolioValue)}
                       </p>
+                      {formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue) ? (
+                        <p className="mt-1 text-xs font-semibold text-gray-20 dark:text-gray-40">
+                          {formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue)}
+                        </p>
+                      ) : null}
 
                       <div className="mt-8 grid max-w-xl grid-cols-2 border-t border-gray-80 pt-5 dark:border-white/10">
                         <div className="pr-8">
@@ -1692,7 +1972,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             {categoryPortfolio.totalUnrealizedPnL >= 0
                               ? "+"
                               : ""}
-                            {formatUsd(categoryPortfolio.totalUnrealizedPnL)} (
+                            {formatPortfolioValue(categoryPortfolio.totalUnrealizedPnL)} (
                             {categoryPortfolio.totalUnrealizedPnLPercentage.toFixed(
                               2,
                             )}
@@ -1704,7 +1984,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             Cost basis
                           </p>
                           <p className="mt-2 text-lg font-bold tabular-nums text-cryptoNight dark:text-white">
-                            {formatUsd(categoryPortfolio.totalCostBasis)}
+                            {formatPortfolioValue(categoryPortfolio.totalCostBasis)}
                           </p>
                         </div>
                       </div>
@@ -1772,7 +2052,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                       </p>
                       <div className="mt-2 flex items-baseline justify-between gap-1 md:mt-3">
                         <p className="truncate text-xs font-bold text-cryptoNight dark:text-white min-[360px]:text-sm md:text-base">
-                          ${idx.price.toFixed(2)}
+                          {formatStockPrice(idx.price)}
                         </p>
                         {idx.change !== undefined ? (
                           <span
@@ -1908,6 +2188,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                   </h2>
                   <div className="flex items-center gap-1">
                     {rwaFilter}
+                    {stockCategoryFilter}
                     <button
                       type="button"
                       onClick={() => setIsStockSearchOpen(true)}
@@ -1922,7 +2203,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
               )}
             </div>
 
-            {stocksLoading ? (
+            {stocksLoading || (stockSort.key === "marketCap" && sortMarketCapsQuery.isFetching && !sortMarketCapsQuery.data) ? (
               <StockListSkeleton
                 category={activeTab === "rwa" ? "rwa" : "stocks"}
               />
@@ -1932,7 +2213,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                   <div className="space-y-2">
                     {desktopStocks.map((stock) => (
                       <button
-                        key={getUnderlyingTicker(stock.symbol, stock.provider)}
+                        key={getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)}
                         type="button"
                         onPointerEnter={() => prefetchStockDetails(stock)}
                         onFocus={() => prefetchStockDetails(stock)}
@@ -1951,6 +2232,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                               <StockSymbol
                                 symbol={stock.symbol}
                                 provider={stock.provider}
+                                ticker={stock.ticker}
                               />
                             </p>
                             <p className="mt-0.5 truncate text-[11px] text-gray-30 dark:text-gray-40">
@@ -1960,7 +2242,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="text-sm font-normal tabular-nums text-cryptoNight dark:text-white">
-                            {formatUsd(Number(stock.price) || 0)}
+                            {formatStockPrice(Number(stock.price) || 0)}
                           </p>
                           {activeTab === "rwa" ? (
                             <p className="mt-0.5 text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
@@ -1973,10 +2255,13 @@ export default function EarnPage({ profile }: EarnPageProps) {
                                 getUnderlyingTicker(
                                   stock.symbol,
                                   stock.provider,
+                                  stock.ticker,
                                 )
                               ],
                             );
-                            return change === undefined ? null : (
+                            return change === undefined && chartQuery.isFetching ? (
+                              <span role="status" aria-label="Loading 24 hour change" className="ml-auto mt-1 block h-3 w-12 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
+                            ) : change === undefined ? null : (
                               <p
                                 className={cn(
                                   "mt-0.5 text-xs font-normal tabular-nums",
@@ -2001,7 +2286,10 @@ export default function EarnPage({ profile }: EarnPageProps) {
 
                 <div className="hidden overflow-x-auto rounded-2xl border border-gray-80 bg-white/70 dark:border-white/10 dark:bg-secondary-50/65 md:block">
                   <table
-                    className="w-full min-w-[680px] border-collapse text-left"
+                    className={cn(
+                      "w-full border-collapse text-left",
+                      activeTab === "stocks" ? "min-w-[940px]" : "min-w-[680px]",
+                    )}
                     aria-label={`${assetCategoryLabel} opportunities`}
                   >
                     <thead className="border-b border-gray-80 bg-gray-95 text-[11px] text-gray-30 dark:border-white/10 dark:bg-secondary-50 dark:text-gray-40">
@@ -2050,7 +2338,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             aria-label={`Sort by Price ${stockSort.key === "price" && stockSort.direction === "asc" ? "descending" : "ascending"}`}
                             className="inline-flex items-center gap-1 rounded hover:text-cryptoNight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-60 dark:hover:text-white"
                           >
-                            Price
+                            Price{isShowingLocalStockPrices ? ` (${localCurrency})` : ""}
                             <span aria-hidden="true">
                               {stockSort.key === "price"
                                 ? stockSort.direction === "asc"
@@ -2087,9 +2375,22 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             </span>
                           </button>
                         </th>
-                        <th scope="col" className="px-4 py-3 font-semibold">
-                          Last 24h
-                        </th>
+                        {activeTab === "stocks" ? (
+                          <>
+                            <th
+                              scope="col"
+                              className="px-4 py-3 text-right font-semibold"
+                              aria-sort={stockSort.key === "marketCap" ? (stockSort.direction === "asc" ? "ascending" : "descending") : "none"}
+                            >
+                              <button type="button" onClick={() => toggleStockSort("marketCap")} className="inline-flex items-center gap-1 rounded hover:text-cryptoNight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-60 dark:hover:text-white" aria-label={`Sort by market cap ${stockSort.key === "marketCap" && stockSort.direction === "asc" ? "descending" : "ascending"}`}>
+                                Market cap{stockSort.key === "marketCap" ? (stockSort.direction === "asc" ? " ↑" : " ↓") : ""}
+                              </button>
+                            </th>
+                            <th scope="col" className="px-4 py-3 font-semibold">
+                              Last 24h
+                            </th>
+                          </>
+                        ) : null}
                         <th scope="col" className="px-5 py-3" aria-label="Action" />
                       </tr>
                     </thead>
@@ -2098,7 +2399,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                         const change = getListingChange(
                           stock,
                           stockChartChanges[
-                            getUnderlyingTicker(stock.symbol, stock.provider)
+                            getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)
                           ],
                         );
                         return (
@@ -2106,6 +2407,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             key={getUnderlyingTicker(
                               stock.symbol,
                               stock.provider,
+                              stock.ticker,
                             )}
                             onPointerEnter={() => prefetchStockDetails(stock)}
                             onFocus={() => prefetchStockDetails(stock)}
@@ -2136,9 +2438,10 @@ export default function EarnPage({ profile }: EarnPageProps) {
                                     <StockSymbol
                                       symbol={stock.symbol}
                                       provider={stock.provider}
+                                      ticker={stock.ticker}
                                     />
                                   </p>
-                                  <p className="max-w-48 truncate text-xs text-gray-30 dark:text-gray-40">
+                                  <p className="text-xs text-gray-30 dark:text-gray-40">
                                     {getDisplayStockName(stock.name)}
                                   </p>
                                 </div>
@@ -2146,10 +2449,12 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             </td>
                             <td className="px-4 py-3.5 text-right">
                               <p className="font-normal tabular-nums text-cryptoNight dark:text-white">
-                                {formatUsd(Number(stock.price) || 0)}
+                                {formatStockPrice(Number(stock.price) || 0)}
                               </p>
                               <p className="text-[10px] font-semibold uppercase text-gray-30 dark:text-gray-40">
-                                {stock.currency}
+                                {isShowingLocalStockPrices
+                                  ? localCurrency
+                                  : stock.currency}
                               </p>
                             </td>
                             <td className="px-4 py-3.5 text-right">
@@ -2157,6 +2462,8 @@ export default function EarnPage({ profile }: EarnPageProps) {
                                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                   +{getRwaApy(stock).toFixed(2)}% APY
                                 </span>
+                              ) : change === undefined && chartQuery.isFetching ? (
+                                <span role="status" aria-label="Loading 24 hour change" className="ml-auto block h-3 w-14 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
                               ) : change === undefined ? (
                                 <span className="text-sm text-gray-30 dark:text-gray-40">
                                   —
@@ -2178,18 +2485,22 @@ export default function EarnPage({ profile }: EarnPageProps) {
                                 </span>
                               )}
                             </td>
-                            <td className="px-4 py-3.5">
-                              <StockSparkline
-                                values={
-                                  stockCharts[
-                                    getUnderlyingTicker(
-                                      stock.symbol,
-                                      stock.provider,
-                                    )
-                                  ]
-                                }
-                              />
-                            </td>
+                            {activeTab === "stocks" ? (
+                              <>
+                                <td className="px-4 py-3.5 text-right text-sm tabular-nums text-gray-30 dark:text-gray-40">
+                                  {marketCaps[getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)] === undefined && marketCapsQuery.isFetching ? (
+                                    <span role="status" aria-label="Loading market cap" className="ml-auto block h-3 w-16 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
+                                  ) : formatMarketCap(marketCaps[getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)])}
+                                </td>
+                                <td className="px-4 py-3.5">
+                                  {!stockCharts[getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)] && chartQuery.isFetching ? (
+                                    <span role="status" aria-label="Loading price chart" className="block h-7 w-24 animate-pulse rounded bg-gray-90 dark:bg-white/10" />
+                                  ) : (
+                                    <StockSparkline values={stockCharts[getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker)]} />
+                                  )}
+                                </td>
+                              </>
+                            ) : null}
                             <td className="px-5 py-3.5 text-right">
                               <Button
                                 type="button"
@@ -2255,10 +2566,11 @@ export default function EarnPage({ profile }: EarnPageProps) {
           return selectedStock
             ? stocks.filter(
                 (option) =>
-                  getUnderlyingTicker(option.symbol, option.provider) ===
+                  getUnderlyingTicker(option.symbol, option.provider, option.ticker) ===
                   getUnderlyingTicker(
                     selectedStock.symbol,
                     selectedStock.provider,
+                    selectedStock.ticker,
                   ),
               )
             : [];

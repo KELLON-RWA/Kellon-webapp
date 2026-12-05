@@ -38,10 +38,10 @@ export type StockTradingData = {
   };
   performance: {
     today: number;
-    days7: number;
-    days30: number;
-    days90: number;
-    days180: number;
+    days7: number | null;
+    days30: number | null;
+    days90: number | null;
+    days180: number | null;
   };
 };
 
@@ -264,34 +264,6 @@ async function fetchCandlesData(
     }
   }
 
-  // Fallback if no candles returned (e.g. market closed or Yahoo blocked)
-  if (candles.length === 0) {
-    const basePrice = finnhubQuote?.current || meta?.regularMarketPrice || 250;
-    const count = 250;
-    let currentP = basePrice * 0.98;
-
-    for (let i = count; i >= 0; i--) {
-      const t = currentBucketTime - i * stepSec;
-      const delta =
-        (Math.sin(i / 3) * 0.008 + (Math.random() - 0.48) * 0.006) * currentP;
-      const o = currentP;
-      const c = i === 0 ? basePrice : currentP + delta;
-      const h = Math.max(o, c) + Math.random() * 0.5;
-      const l = Math.min(o, c) - Math.random() * 0.5;
-      const v = Math.round(20000 + Math.random() * 50000);
-      currentP = c;
-
-      candles.push({
-        time: t,
-        open: Number(o.toFixed(2)),
-        high: Number(h.toFixed(2)),
-        low: Number(l.toFixed(2)),
-        close: Number(c.toFixed(2)),
-        volume: v,
-      });
-    }
-  }
-
   // Deduplicate and bucket-align to stepSec
   candles = alignAndDeduplicateCandles(candles, stepSec);
 
@@ -304,53 +276,12 @@ async function fetchCandlesData(
     lastCandle?.close ||
     0;
 
-  // Bridge candles up to the current active time bucket
+  // A quote may update the real, still-open provider candle. Never generate
+  // missing candles between the last provider candle and the current time.
   if (candles.length > 0 && currentPrice > 0) {
     const last = candles[candles.length - 1];
 
-    if (last.time < currentBucketTime) {
-      let t = last.time + stepSec;
-      let prevClose = last.close;
-      const targetPrice = currentPrice;
-      const totalSteps = Math.max(
-        1,
-        Math.round((currentBucketTime - t) / stepSec) + 1,
-      );
-      let step = 0;
-      const maxFill = 1000;
-
-      while (t <= currentBucketTime && step < maxFill) {
-        const isLast = t === currentBucketTime;
-        const progress = isLast ? 1 : step / totalSteps;
-        const base = prevClose + (targetPrice - prevClose) * progress;
-        const noise = isLast
-          ? 0
-          : (Math.sin(step * 0.7) * 0.0006 + Math.cos(step * 1.3) * 0.0004) *
-            base;
-        const close = Number((isLast ? targetPrice : base + noise).toFixed(2));
-        const open = Number(prevClose.toFixed(2));
-        const high = Number(
-          (Math.max(open, close) + Math.abs(noise) * 0.4).toFixed(2),
-        );
-        const low = Number(
-          (Math.min(open, close) - Math.abs(noise) * 0.4).toFixed(2),
-        );
-        const volume = Math.round(1500 + Math.random() * 3500);
-
-        candles.push({
-          time: t,
-          open,
-          high,
-          low,
-          close,
-          volume,
-        });
-
-        prevClose = close;
-        t += stepSec;
-        step++;
-      }
-    } else if (last.time === currentBucketTime) {
+    if (last.time === currentBucketTime) {
       last.close = Number(currentPrice.toFixed(2));
       if (currentPrice > last.high)
         last.high = Number(currentPrice.toFixed(2));
@@ -391,27 +322,24 @@ async function fetchCandlesData(
 
   const vol24h =
     meta?.regularMarketVolume ||
-    relevantCandles.reduce((acc, c) => acc + c.volume, 0) ||
-    23670000;
+    relevantCandles.reduce((acc, c) => acc + c.volume, 0);
 
   const turnover24h = vol24h * currentPrice;
 
   // Calculate historical returns
-  const getReturnAgainstDaysAgo = (days: number): number => {
+  const getReturnAgainstDaysAgo = (days: number): number | null => {
     const targetTime = nowSec - days * HOURS_24_IN_SECONDS;
-    const point =
-      candles.slice().reverse().find((c) => c.time <= targetTime) ||
-      candles[0];
-    if (!point || point.close <= 0) return 0;
+    const point = candles.slice().reverse().find((c) => c.time <= targetTime);
+    if (!point || point.close <= 0 || currentPrice <= 0) return null;
     return Number((((currentPrice - point.close) / point.close) * 100).toFixed(2));
   };
 
   const performance = {
     today: Number(change24hPercent.toFixed(2)),
-    days7: getReturnAgainstDaysAgo(7) || Number((change24hPercent * 1.1).toFixed(2)),
-    days30: getReturnAgainstDaysAgo(30) || 0.94,
-    days90: getReturnAgainstDaysAgo(90) || 2.50,
-    days180: getReturnAgainstDaysAgo(180) || -0.46,
+    days7: getReturnAgainstDaysAgo(7),
+    days30: getReturnAgainstDaysAgo(30),
+    days90: getReturnAgainstDaysAgo(90),
+    days180: getReturnAgainstDaysAgo(180),
   };
 
   return {

@@ -14,7 +14,11 @@ export function getStockSearchResults(
     { ticker: string; type: "stock" | "rwa"; listings: StockListing[] }
   >();
   for (const listing of listings) {
-    const ticker = getUnderlyingTicker(listing.symbol, listing.provider);
+    const ticker = getUnderlyingTicker(
+      listing.symbol,
+      listing.provider,
+      listing.ticker,
+    );
     if (!ticker) continue;
     const type = isRwaStockListing(listing) ? "rwa" : "stock";
     const key = `${type}:${ticker}`;

@@ -24,7 +24,16 @@ const KNOWN_TICKERS_ENDING_IN_B_OR_C = new Set([
 ]);
 
 /** Underlying company ticker shared by the unified catalog and global search. */
-export function getUnderlyingTicker(symbol: string, provider?: string): string {
+export function getUnderlyingTicker(
+  symbol: string,
+  provider?: string,
+  ticker?: string,
+): string {
+  // The catalogue ticker is authoritative when a provider uses a prefixed
+  // execution symbol (for example, GetEquity's gMTNN and gGTCO).
+  const catalogueTicker = ticker?.trim().toUpperCase();
+  if (catalogueTicker) return catalogueTicker;
+
   const raw = symbol.trim();
   const isOndo =
     Boolean(provider?.toLowerCase().includes("ondo")) ||
@@ -58,4 +67,22 @@ export function getUnderlyingTicker(symbol: string, provider?: string): string {
       ? withoutXStockSuffix.slice(1)
       : withoutXStockSuffix
   ).toUpperCase();
+}
+
+/** Resolve an uppercase portfolio execution symbol against its catalogue venue. */
+export function resolveHoldingStock<T extends { symbol: string; provider: string; ticker?: string }>(
+  symbol: string,
+  provider: string,
+  listings: T[],
+): { ticker: string; listing?: T } {
+  const raw = symbol.trim().toUpperCase();
+  const venues = listings.filter((item) => item.provider.toLowerCase() === provider.toLowerCase());
+  const listing = venues.find((item) => item.symbol.toUpperCase() === raw) ||
+    (raw.startsWith("B") && provider.toLowerCase().includes("pancakeswap")
+      ? venues.find((item) => getUnderlyingTicker(item.symbol, item.provider, item.ticker) === raw.slice(1))
+      : undefined);
+  return {
+    ticker: listing ? getUnderlyingTicker(listing.symbol, listing.provider, listing.ticker) : getUnderlyingTicker(symbol, provider),
+    listing,
+  };
 }
