@@ -75,6 +75,7 @@ import {
   getMaxUsableBalanceForChain,
   getStockProviderLabel,
   getStockSettlementChain,
+  getPreferredStockPrice,
 } from "./earn-utils";
 import StockNairaPrice from "./StockNairaPrice";
 
@@ -268,11 +269,10 @@ export default function StockActionDialog({
     getCompanyLogoUrl(symbol) ||
     currentStock?.logoUrl ||
     `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(symbol)}`;
-  const stockPrice = Number(
-    (livePrice && livePrice > 0 ? livePrice : 0) ||
-      currentStock?.price ||
-      holding?.currentPrice ||
-      0,
+  const stockPrice = getPreferredStockPrice(
+    currentStock?.price,
+    holding?.currentPrice,
+    livePrice,
   );
   const stockProvider = currentStock?.provider || holding?.provider || "";
 
@@ -821,7 +821,7 @@ export default function StockActionDialog({
                   </div>
                   <div className="text-right">
                     <p className="text-base font-bold text-primary-50 dark:text-primary-80">
-                      ${stockPrice.toFixed(2)}
+                      {stockPrice > 0 ? `$${stockPrice.toFixed(2)}` : "—"}
                     </p>
                     {symbol === "DPRI" ? (
                       <StockNairaPrice

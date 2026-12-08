@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Asset, User } from "@/types/db";
 import {
+  getPreferredStockPrice,
   getMaxUsableBalanceForChain,
   getSafeExternalUrl,
   getStockProviderLabel,
@@ -37,6 +38,14 @@ describe("Earn chain balances", () => {
 
     expect(getMaxUsableBalanceForChain(profile, "USDC", "BASE")).toBe(12.5);
     expect(getMaxUsableBalanceForChain(profile, "USDC", "ethereum")).toBe(4);
+  });
+});
+
+describe("getPreferredStockPrice", () => {
+  it("prioritizes the backend listing and ignores invalid prices", () => {
+    expect(getPreferredStockPrice(134, 138)).toBe(134);
+    expect(getPreferredStockPrice(0, null, NaN, 138)).toBe(138);
+    expect(getPreferredStockPrice(0, undefined)).toBe(0);
   });
 });
 

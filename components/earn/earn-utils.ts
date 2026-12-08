@@ -109,6 +109,14 @@ export function getMaxUsableBalanceForChain(
     .reduce((total, asset) => total + toNumber(asset.amount), 0);
 }
 
+export function getPreferredStockPrice(...prices: unknown[]): number {
+  for (const price of prices) {
+    const value = Number(price);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return 0;
+}
+
 export function getStockSettlementChain(
   provider: string,
   settlementChain?: string,

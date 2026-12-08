@@ -80,6 +80,7 @@ import {
   getSafeExternalUrl,
   getStockProviderLabel,
   getStockSettlementChain,
+  getPreferredStockPrice,
   resolveStockCategory,
   resolveVisibleTimeframes,
 } from "./earn-utils";
@@ -532,6 +533,7 @@ export default function StockDetailsPage({
 
   const formatDisplayedPrice = useCallback(
     (usdValue: number) => {
+      if (!Number.isFinite(usdValue) || usdValue <= 0) return "—";
       if (!isLocalDisplay || isRateLoading || exchangeRate <= 0) {
         return formatUsd(usdValue);
       }
@@ -1032,12 +1034,14 @@ export default function StockDetailsPage({
     );
   }
 
-  // Price & Stats (combining snapshot baseline with sub-second real-time stream)
-  const basePrice =
-    tradingData?.stats?.currentPrice ||
-    Number(finnhubMarketData?.quote?.current || stock?.price || 265.61);
-
-  const currentPrice = realtime.price || basePrice;
+  // The backend listing is the token price; market feeds are fallbacks only.
+  const basePrice = getPreferredStockPrice(
+    stock?.price,
+    realtime.price,
+    tradingData?.stats?.currentPrice,
+    finnhubMarketData?.quote?.current,
+  );
+  const currentPrice = basePrice;
 
   const previousClose =
     finnhubMarketData?.quote?.previousClose ||
@@ -1046,7 +1050,7 @@ export default function StockDetailsPage({
       : basePrice);
 
   const changePercent =
-    previousClose > 0
+    previousClose > 0 && currentPrice > 0
       ? ((currentPrice - previousClose) / previousClose) * 100
       : (tradingData?.stats?.change24hPercent ??
         finnhubMarketData?.quote?.percentChange ??
