@@ -93,6 +93,7 @@ import {
   getUnderlyingTicker,
 } from "./EarnPage";
 import { calculateRwaYieldProjection, getRwaApy } from "@/lib/rwa-yield";
+import { resolveHoldingStock } from "@/lib/stock-catalog";
 
 const STOCK_PAGE_TABS = ["Charts", "Company", "News", "Token Info", "Data"] as const;
 const RWA_PAGE_TABS = [
@@ -901,10 +902,10 @@ export default function StockDetailsPage({
       holdings.find(
         (item) =>
           getListingSymbol(item.symbol) === normalizedSymbol ||
-          getUnderlyingTicker(item.symbol, item.provider) === normalizedSymbol,
+          resolveHoldingStock(item.symbol, item.provider, stocks).ticker === normalizedSymbol,
       ) || null
     );
-  }, [normalizedSymbol, stockPortfolio?.holdings]);
+  }, [normalizedSymbol, stockPortfolio?.holdings, stocks]);
 
   const canSell = Number(holding?.shares || 0) > 0;
 

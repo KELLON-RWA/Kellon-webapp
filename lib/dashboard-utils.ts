@@ -199,7 +199,7 @@ function getDeepMetadataNumberValue(
   return parseNumberValue(getDeepMetadataValue(metadata, keys, maxDepth));
 }
 
-function getProviderName(transaction: Transaction): string | null {
+export function getProviderName(transaction: Transaction): string | null {
   const provider = getDeepMetadataValue(transaction.metadata, [
     "provider",
     "providerName",
@@ -704,10 +704,13 @@ export function getTransactionOperation(
   }
 }
 
-export function getTransactionTitle(transaction: Transaction): string {
+export function getTransactionTitle(
+  transaction: Transaction,
+  displaySymbol = getTransactionSymbol(transaction),
+): string {
   const operation = getTransactionOperation(transaction);
   const action = getTransactionAction(transaction.type);
-  const symbol = getTransactionSymbol(transaction);
+  const symbol = displaySymbol;
 
   if (operation === "stake") return `Stake ${symbol}`;
   if (operation === "unstake") return `Unstake ${symbol}`;
@@ -744,9 +747,12 @@ export function getTransactionTitle(transaction: Transaction): string {
   return `${symbol} ${action}`;
 }
 
-export function getTransactionAmountLabel(transaction: Transaction): string {
+export function getTransactionAmountLabel(
+  transaction: Transaction,
+  displaySymbol = getTransactionSymbol(transaction),
+): string {
   const amount = getTransactionDisplayAmount(transaction);
-  const symbol = getTransactionSymbol(transaction);
+  const symbol = displaySymbol;
 
   if (amount === null) {
     return `-- ${symbol}`;

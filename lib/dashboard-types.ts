@@ -15,6 +15,7 @@ export interface GroupedAssetSummary {
 export interface InvestmentAssetSummary {
   id: string;
   symbol: string;
+  executionSymbol?: string;
   name: string;
   shares: number;
   usdValue: number;

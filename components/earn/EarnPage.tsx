@@ -33,8 +33,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getActiveChainKey, getActiveChains } from "@/lib/chains";
 import { formatCurrencyAmount } from "@/lib/dashboard-utils";
-import { getCompanyLogoUrl } from "@/lib/stock-branding";
-import { getUnderlyingTicker } from "@/lib/stock-catalog";
+import { getCompanyLogoUrl, getDisplayStockName } from "@/lib/stock-branding";
+export { getDisplayStockName } from "@/lib/stock-branding";
+import { getStockDetailsHref, getUnderlyingTicker } from "@/lib/stock-catalog";
 export { getUnderlyingTicker } from "@/lib/stock-catalog";
 import { cn } from "@/lib/utils";
 import { useDetectCountry } from "@/hooks/use-detect-country";
@@ -333,21 +334,6 @@ function NetworkFilterMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-export function getDisplayStockName(name: string): string {
-  if (!name) return "";
-  let formatted = name
-    .replace(/\s*\([^()]*\btokenized(?:\s+stock)?\s*\)\s*$/i, "")
-    .replace(/\s+ondo[-\s]+(?:tokenized[-\s]+)?stock$/i, " Tokenized Stock")
-    .replace(/\s+ondo[-\s]+stock$/i, " Tokenized Stock")
-    .replace(/\s+[bcx][-\s]*stock$/i, " Tokenized Stock")
-    .replace(/\s+xstock$/i, " Tokenized Stock");
-  formatted = formatted.replace(
-    /(?:\s+tokenized\s+stock)+$/i,
-    " Tokenized Stock",
-  );
-  return formatted.trim();
 }
 
 function getStockLogoFallbackUrl(symbol: string): string {
@@ -1283,14 +1269,16 @@ export default function EarnPage({ profile }: EarnPageProps) {
     setStockPage(nextPage);
     router.replace(`/earn?${nextParams.toString()}`, { scroll: false });
   };
-  const getStockDetailsHref = (stock: StockListing) => {
-    return `/earn/stocks/${encodeURIComponent(getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker))}`;
+  const getListingDetailsHref = (stock: StockListing) => {
+    return getStockDetailsHref(
+      getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker),
+    );
   };
   const prefetchStockDetails = (stock: StockListing) => {
-    router.prefetch(getStockDetailsHref(stock));
+    router.prefetch(getListingDetailsHref(stock));
   };
   const openStockDetails = (stock: StockListing) => {
-    router.push(getStockDetailsHref(stock));
+    router.push(getListingDetailsHref(stock));
   };
   const marketEtfs = useMemo(() => {
     if (marketIndices.length) {

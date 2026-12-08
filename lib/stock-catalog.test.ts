@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getUnderlyingTicker } from "./stock-catalog";
+import {
+  getLegacyStockTicker,
+  getStockDetailsHref,
+  getUnderlyingTicker,
+  resolveHoldingStock,
+} from "./stock-catalog";
 
 describe("getUnderlyingTicker", () => {
   it("normalizes base, bsc, and xstock symbols", () => {
@@ -35,5 +40,38 @@ describe("getUnderlyingTicker", () => {
   it("uses the catalogue ticker for prefixed provider execution symbols", () => {
     expect(getUnderlyingTicker("gMTNN", "getequity_base", "MTNN")).toBe("MTNN");
     expect(getUnderlyingTicker("gGTCO", "getequity_base", "GTCO")).toBe("GTCO");
+  });
+});
+
+describe("wallet stock identity", () => {
+  it("resolves a legacy BNVDA holding and URL to the same page as the stock catalogue", () => {
+    const catalogueListing = {
+      symbol: "NVDAB",
+      provider: "pancakeswap",
+      ticker: "NVDA",
+    };
+    const holding = resolveHoldingStock("BNVDA", "pancakeswap", [
+      catalogueListing,
+    ]);
+
+    expect(holding).toEqual({ ticker: "NVDA", listing: catalogueListing });
+    expect(getStockDetailsHref(holding.ticker)).toBe("/earn/stocks/NVDA");
+    expect(getLegacyStockTicker("BNVDA")).toBe(holding.ticker);
+    expect(resolveHoldingStock("BNVDA", "pancakeswap", []).ticker).toBe("NVDA");
+  });
+
+  it("uses the venue trade key without mistaking regular B tickers for aliases", () => {
+    const listing = {
+      symbol: "gMTNN",
+      tradeKey: "legacy_mtn",
+      provider: "getequity_base",
+      ticker: "MTNN",
+    };
+    expect(resolveHoldingStock("LEGACY_MTN", "getequity_base", [listing])).toEqual({
+      ticker: "MTNN",
+      listing,
+    });
+    expect(getLegacyStockTicker("BABA")).toBeUndefined();
+    expect(resolveHoldingStock("BABA", "pancakeswap", []).ticker).toBe("BABA");
   });
 });

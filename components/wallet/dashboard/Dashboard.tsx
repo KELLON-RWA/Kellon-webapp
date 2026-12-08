@@ -14,7 +14,12 @@ const WalletServicesModal = dynamic(
   { ssr: false },
 );
 import { getGreeting } from "@/lib/utils";
-import { getCompanyLogoUrl } from "@/lib/stock-branding";
+import {
+  getStockDetailsHref,
+  getUnderlyingTicker,
+  resolveHoldingStock,
+} from "@/lib/stock-catalog";
+import { getCompanyLogoUrl, getDisplayStockName } from "@/lib/stock-branding";
 import type { User } from "@/types/db";
 import ActivityPanel from "./ActivityPanel";
 import SystemUpdatesPanel from "./SystemUpdatesPanel";
@@ -37,27 +42,6 @@ import { yieldService } from "@/services/api/yield";
 import { PositionStatus } from "@/types/db";
 import { getPositionValue } from "@/components/earn/earn-utils";
 import { getStockCharts } from "@/components/earn/StockSparkline";
-
-function getStockTicker(symbol: string) {
-  const raw = symbol.trim();
-  const withoutProviderSuffix = /[bc]$/i.test(raw) ? raw.slice(0, -1) : raw;
-
-  return (
-    withoutProviderSuffix.startsWith("b")
-      ? withoutProviderSuffix.slice(1)
-      : withoutProviderSuffix
-  ).toUpperCase();
-}
-
-function getStockLogo(symbol: string, logoUrl?: string) {
-  const ticker = getStockTicker(symbol);
-
-  return (
-    getCompanyLogoUrl(ticker) ||
-    logoUrl ||
-    `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(ticker)}`
-  );
-}
 
 interface DashboardClientProps {
   profile: User;
@@ -89,16 +73,20 @@ export default function DashboardClient({ profile }: DashboardClientProps) {
       queryFn: async () => (await stocksService.getAvailableStocks("all")).data,
       staleTime: 60_000,
     });
+  const heldStocks = useMemo(
+    () =>
+      (stockPortfolio?.holdings || [])
+        .filter((holding) => Number(holding.shares) > 0)
+        .map((holding) => ({
+          holding,
+          ...resolveHoldingStock(holding.symbol, holding.provider, stockListings),
+        })),
+    [stockPortfolio?.holdings, stockListings],
+  );
   const heldStockTickers = useMemo(
     () =>
-      Array.from(
-        new Set(
-          (stockPortfolio?.holdings || [])
-            .filter((holding) => Number(holding.shares) > 0)
-            .map((holding) => getStockTicker(holding.symbol)),
-        ),
-      ),
-    [stockPortfolio?.holdings],
+      Array.from(new Set(heldStocks.map(({ ticker }) => ticker))),
+    [heldStocks],
   );
   const { data: heldStockCharts } = useQuery({
     queryKey: ["dashboard-held-stock-changes", heldStockTickers],
@@ -128,51 +116,52 @@ export default function DashboardClient({ profile }: DashboardClientProps) {
   );
   const investmentAssets = useMemo(
     () =>
-      (stockPortfolio?.holdings || [])
-        .filter((holding) => Number(holding.shares) > 0)
-        .map((holding) => {
-          const listing = stockListings.find(
-            (stock) =>
-              stock.symbol.toLowerCase() === holding.symbol.toLowerCase() &&
-              stock.provider.toLowerCase() === holding.provider.toLowerCase(),
-          );
-          const ticker = getStockTicker(holding.symbol);
-          const isRwa = listing
-            ? isRwaStockListing(listing)
-            : Boolean(holding.rwaCategory);
-          const listingChange = Number(
-            listing?.change24hPercentage ?? listing?.changePercentage,
-          );
-          const liveChange = heldStockCharts?.changes[ticker];
+      heldStocks.map(({ holding, ticker, listing }) => {
+        const displayListing = stockListings.find(
+          (stock) =>
+            getUnderlyingTicker(stock.symbol, stock.provider, stock.ticker) === ticker,
+        );
+        const isRwa = listing
+          ? isRwaStockListing(listing)
+          : Boolean(holding.rwaCategory);
+        const listingChange = Number(
+          listing?.change24hPercentage ?? listing?.changePercentage,
+        );
+        const liveChange = heldStockCharts?.changes[ticker];
 
-          return {
-            id: `investment:${holding.provider}:${holding.symbol}`,
-            symbol: ticker,
-            name: (listing?.name || ticker)
-              .replace(/\s+[bc]stock$/i, "")
-              .trim(),
-            shares: Number(holding.shares),
-            usdValue: Number(holding.currentValue) || 0,
-            localValue:
-              (Number(holding.currentValue) || 0) * dashboard.exchangeRate,
-            provider: holding.provider,
-            price: Number(listing?.price || holding.currentPrice) || 0,
-            change24hPercentage:
-              typeof liveChange === "number" && Number.isFinite(liveChange)
-                ? liveChange
-                : Number.isFinite(listingChange)
-                  ? listingChange
-                  : undefined,
-            kind: isRwa ? ("rwa" as const) : ("stock" as const),
-            href: `/earn/stocks/${encodeURIComponent(ticker)}?provider=${encodeURIComponent(holding.provider)}`,
-            logoUrl: getStockLogo(holding.symbol, listing?.logoUrl),
-          };
-        }),
+        return {
+          id: `investment:${holding.provider}:${holding.symbol}`,
+          symbol: ticker,
+          executionSymbol: holding.symbol,
+          name: getDisplayStockName(
+            displayListing?.name || listing?.name || ticker,
+          ),
+          shares: Number(holding.shares),
+          usdValue: Number(holding.currentValue) || 0,
+          localValue:
+            (Number(holding.currentValue) || 0) * dashboard.exchangeRate,
+          provider: holding.provider,
+          price: Number(listing?.price || holding.currentPrice) || 0,
+          change24hPercentage:
+            typeof liveChange === "number" && Number.isFinite(liveChange)
+              ? liveChange
+              : Number.isFinite(listingChange)
+                ? listingChange
+                : undefined,
+          kind: isRwa ? ("rwa" as const) : ("stock" as const),
+          href: getStockDetailsHref(ticker),
+          logoUrl:
+            getCompanyLogoUrl(ticker) ||
+            displayListing?.logoUrl ||
+            listing?.logoUrl ||
+            `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(ticker)}`,
+        };
+      }),
     [
       dashboard.exchangeRate,
       heldStockCharts?.changes,
       stockListings,
-      stockPortfolio?.holdings,
+      heldStocks,
     ],
   );
   const holdingCount = useMemo(() => {
@@ -319,6 +308,7 @@ export default function DashboardClient({ profile }: DashboardClientProps) {
             isBalanceVisible={dashboard.isBalanceVisible}
             isTransactionsLoading={dashboard.isTransactionsLoading}
             recentTransactions={dashboard.recentTransactions}
+            stockListings={stockListings}
             transactionsError={dashboard.transactionsError}
           />
         </aside>

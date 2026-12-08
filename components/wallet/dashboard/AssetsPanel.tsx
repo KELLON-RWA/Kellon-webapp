@@ -69,7 +69,10 @@ export default function AssetsPanel({
     matchesSearch(asset.name, asset.symbol),
   );
   const filteredInvestmentAssets = investmentAssets.filter((asset) =>
-    matchesSearch(asset.name, asset.symbol),
+    matchesSearch(
+      asset.name,
+      `${asset.symbol} ${asset.executionSymbol ?? ""}`,
+    ),
   );
   const filteredYieldPositions = yieldPositions.filter((position) => {
     const opportunity = getPositionOpportunity(position, yieldOpportunities);
@@ -220,7 +223,7 @@ export default function AssetsPanel({
                   hideBalances={!isBalanceVisible}
                   href={asset.href}
                   iconUrl={asset.logoUrl}
-                  subtitle={`${asset.kind === "rwa" ? "RWA" : "Tokenized stock"} · ${asset.provider}`}
+                  subtitle={asset.kind === "rwa" ? "RWA" : "Tokenized stock"}
                   compact
                 />
               );

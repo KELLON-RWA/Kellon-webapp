@@ -4,19 +4,25 @@ import HydrationSafeRelativeTime from "@/components/HydrationSafeRelativeTime";
 import FlowEmptyState from "@/components/wallet/shared/FlowEmptyState";
 import { cn } from "@/lib/utils";
 import type { Transaction } from "@/types/db";
+import type { StockListing } from "@/services/api/stocks";
+import { resolveHoldingStock } from "@/lib/stock-catalog";
 import { ActivityListSkeleton } from "./DashboardSkeletons";
 import {
+  getProviderName,
   getTransactionAmountLabel,
   getTransactionStatusClasses,
   getTransactionStatusLabel,
+  getTransactionSymbol,
   getTransactionTitle,
   isPositiveTransaction,
+  isStockTransaction,
 } from "@/lib/dashboard-utils";
 
 interface ActivityPanelProps {
   isBalanceVisible: boolean;
   isTransactionsLoading: boolean;
   recentTransactions: Transaction[];
+  stockListings: StockListing[];
   transactionsError: string | null;
 }
 
@@ -24,6 +30,7 @@ export default function ActivityPanel({
   isBalanceVisible,
   isTransactionsLoading,
   recentTransactions,
+  stockListings,
   transactionsError,
 }: ActivityPanelProps) {
   return (
@@ -66,7 +73,18 @@ export default function ActivityPanel({
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           <div className="overflow-hidden rounded-xl border border-black/10 bg-white/80 shadow-sm shadow-primary-90/10 dark:border-white/10 dark:bg-secondary-50 dark:shadow-none">
             {recentTransactions.map((transaction) => {
-              const amountLabel = getTransactionAmountLabel(transaction);
+              const symbol = getTransactionSymbol(transaction);
+              const displaySymbol = isStockTransaction(transaction)
+                ? resolveHoldingStock(
+                    symbol,
+                    getProviderName(transaction) ?? "",
+                    stockListings,
+                  ).ticker
+                : symbol;
+              const amountLabel = getTransactionAmountLabel(
+                transaction,
+                displaySymbol,
+              );
               const hasKnownAmount = !amountLabel.startsWith("--");
 
               return (
@@ -92,7 +110,7 @@ export default function ActivityPanel({
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium text-black dark:text-white min-[1024px]:text-[11px] lg:text-sm">
-                        {getTransactionTitle(transaction)}
+                        {getTransactionTitle(transaction, displaySymbol)}
                       </p>
                       <div className="mt-1 flex items-center gap-2 min-[1024px]:gap-1.5">
                         <span className="text-[11px] text-gray-500 dark:text-gray-400 min-[1024px]:text-[10px] lg:text-[11px]">

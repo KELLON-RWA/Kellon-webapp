@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import StockDetailsPage from "@/components/earn/StockDetailsPage";
 import { currentProfile } from "@/lib/current-profile";
+import { getLegacyStockTicker, getStockDetailsHref } from "@/lib/stock-catalog";
 import type { User } from "@/types/db";
 
 interface PageProps {
@@ -10,12 +11,12 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { symbol } = await params;
-  const ticker = symbol.toUpperCase();
+  const ticker = getLegacyStockTicker(symbol) ?? symbol.toUpperCase();
 
   return {
     title: `${ticker} Stock`,
     description: `View ${ticker} price, performance, and tokenized stock details on Kellon.`,
-    alternates: { canonical: `/earn/stocks/${symbol.toLowerCase()}` },
+    alternates: { canonical: getStockDetailsHref(ticker) },
   };
 }
 
@@ -24,5 +25,8 @@ export default async function StockDetailsRoute({ params }: PageProps) {
   if (!profile) redirect("/");
 
   const { symbol } = await params;
+  const legacyTicker = getLegacyStockTicker(symbol);
+  if (legacyTicker) redirect(getStockDetailsHref(legacyTicker));
+
   return <StockDetailsPage profile={profile} symbol={symbol} />;
 }

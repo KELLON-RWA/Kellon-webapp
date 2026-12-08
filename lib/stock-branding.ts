@@ -74,3 +74,14 @@ export function getCompanyLogoUrl(ticker: string): string | undefined {
     ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
     : undefined;
 }
+
+export function getDisplayStockName(name: string): string {
+  if (!name) return "";
+  return name
+    .replace(/\s*\([^()]*\btokenized(?:\s+stock)?\s*\)\s*$/i, "")
+    .replace(/\s+ondo[-\s]+(?:tokenized[-\s]+)?stock$/i, " Tokenized Stock")
+    .replace(/\s+[bcx][-\s]*stock$/i, " Tokenized Stock")
+    .replace(/\s+xstock$/i, " Tokenized Stock")
+    .replace(/(?:\s+tokenized\s+stock)+$/i, " Tokenized Stock")
+    .trim();
+}

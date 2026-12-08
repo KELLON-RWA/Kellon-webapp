@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getStockCharts } from "@/components/earn/StockSparkline";
 import { getCompanyLogoUrl } from "@/lib/stock-branding";
-import { getUnderlyingTicker } from "@/lib/stock-catalog";
+import { getStockDetailsHref, getUnderlyingTicker } from "@/lib/stock-catalog";
 import type { StockListing } from "@/services/api/stocks";
 import { TopMoversListSkeleton } from "./DashboardSkeletons";
 
@@ -30,7 +30,11 @@ export default function TopMoversPanel({
   const uniqueListings = useMemo(() => {
     const map = new Map<string, StockListing>();
     for (const listing of listings) {
-      const ticker = getUnderlyingTicker(listing.symbol, listing.provider);
+      const ticker = getUnderlyingTicker(
+        listing.symbol,
+        listing.provider,
+        listing.ticker,
+      );
       if (!ticker) continue;
       if (!map.has(ticker)) {
         map.set(ticker, listing);
@@ -55,7 +59,9 @@ export default function TopMoversPanel({
   const marketSymbols = useMemo(
     () =>
       uniqueListings
-        .map((listing) => getUnderlyingTicker(listing.symbol, listing.provider))
+        .map((listing) =>
+          getUnderlyingTicker(listing.symbol, listing.provider, listing.ticker),
+        )
         .slice(0, 20),
     [uniqueListings],
   );
@@ -70,7 +76,11 @@ export default function TopMoversPanel({
   const movers = useMemo(() => {
     return uniqueListings
       .map((listing) => {
-        const ticker = getUnderlyingTicker(listing.symbol, listing.provider);
+        const ticker = getUnderlyingTicker(
+          listing.symbol,
+          listing.provider,
+          listing.ticker,
+        );
         return {
           listing,
           ticker,
@@ -101,7 +111,7 @@ export default function TopMoversPanel({
             return (
               <Link
                 key={ticker}
-                href={`/earn/stocks/${encodeURIComponent(ticker)}?provider=${encodeURIComponent(listing.provider)}`}
+                href={getStockDetailsHref(ticker)}
                 className="flex items-center justify-between gap-3 border-b border-black/10 px-3 py-1.5 last:border-b-0 transition hover:bg-primary-99 dark:border-white/10 dark:hover:bg-white/5"
               >
                 <span className="flex min-w-0 items-center gap-2.5">

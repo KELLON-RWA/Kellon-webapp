@@ -319,5 +319,7 @@ describe("stock transaction display", () => {
     expect(getTransactionAmountLabel(transaction)).toBe("-0.004205 BNVDA");
     expect(getStockTransactionFiatLabel(transaction)).toBe("$+0.98");
     expect(getTransactionTitle(transaction)).toBe("Sell BNVDA");
+    expect(getTransactionTitle(transaction, "NVDA")).toBe("Sell NVDA");
+    expect(getTransactionAmountLabel(transaction, "NVDA")).toBe("-0.004205 NVDA");
   });
 });
