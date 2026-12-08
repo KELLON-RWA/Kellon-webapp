@@ -50,10 +50,14 @@ describe("getPreferredStockPrice", () => {
 });
 
 describe("getStockSettlementChain", () => {
-  it("uses BNB for PancakeSwap and Base for legacy providers", () => {
+  it("maps Ondo and PancakeSwap providers to their networks", () => {
     expect(getStockSettlementChain("pancakeswap")).toBe("bnb");
     expect(getStockSettlementChain("PANCAKESWAP")).toBe("bnb");
-    expect(getStockSettlementChain("ondo")).toBe("base");
+    expect(getStockSettlementChain("ondo")).toBe("bnb");
+    expect(getStockSettlementChain("ondo_bnb")).toBe("bnb");
+    expect(getStockSettlementChain("ondo_solana")).toBe("solana");
+    expect(getStockSettlementChain("solana_xstocks")).toBe("solana");
+    expect(getStockSettlementChain("base_b20")).toBe("base");
   });
 
   it("honors the settlement network supplied by a stock provider", () => {

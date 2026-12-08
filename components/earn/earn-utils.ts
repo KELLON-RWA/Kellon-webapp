@@ -147,7 +147,12 @@ export function getStockSettlementChain(
     if (alias) return chainAliases[alias];
   }
 
-  return provider.toLowerCase().includes("pancake") ? "bnb" : "base";
+  const normalizedProvider = provider.trim().toLowerCase();
+  if (normalizedProvider.includes("solana")) return "solana";
+  if (normalizedProvider.includes("ondo") || normalizedProvider.includes("pancake")) {
+    return "bnb";
+  }
+  return "base";
 }
 
 /**
