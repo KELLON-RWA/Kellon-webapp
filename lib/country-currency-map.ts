@@ -27,9 +27,15 @@ export const COUNTRY_CURRENCY_MAP: Record<string, string> = {
   UG: "UGX",
   TZ: "TZS",
   RW: "RWF",
+  ZM: "ZMW",
+  MW: "MWK",
   CM: "XAF",
+  GA: "XAF",
   CI: "XOF",
   SN: "XOF",
+  ML: "XOF",
+  BJ: "XOF",
+  TG: "XOF",
 
   // Asia / Oceania
   IN: "INR",
@@ -70,6 +76,7 @@ export const CURRENCY_SYMBOL_MAP: Record<string, string> = {
   NZD: "NZ$",
   BRL: "R$",
   ZMW: "ZK",
+  MWK: "MK",
   UGX: "USh",
   TZS: "TSh",
   RWF: "FRw",

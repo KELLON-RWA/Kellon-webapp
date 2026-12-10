@@ -20,7 +20,7 @@ import { ACTIVE_PAYMENT_RAIL } from "@/lib/payment-rails";
 import { useProviders } from "@/hooks/use-provider";
 import { useProviderRates } from "@/hooks/use-provider-rates";
 import { CountrySelectorModal } from "@/components/modals/CountrySelectorModal";
-import { SUPPORTED_RAMP_COUNTRIES } from "@/lib/supported-countries";
+import { SUPPORTED_WITHDRAW_COUNTRIES } from "@/lib/supported-countries";
 import { ExitConfirmation } from "@/components/modals/ExitComfirmationModal";
 import { bankService } from "@/services/api/bank";
 import {
@@ -1140,7 +1140,7 @@ export default function WithdrawFlow({
         isVisible={isCountryModalOpen}
         onClose={() => setIsCountryModalOpen(false)}
         selectedCountry={country || "NG"}
-        countries={SUPPORTED_RAMP_COUNTRIES}
+        countries={SUPPORTED_WITHDRAW_COUNTRIES}
         onSelect={(code) =>
           setCountryAndCurrency(code, getCurrencyForCountry(code), "manual")
         }

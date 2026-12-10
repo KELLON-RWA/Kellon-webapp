@@ -39,8 +39,11 @@ export const SUPPORTED_RAMP_COUNTRIES = [
   "UG",
   "TZ",
   "RW",
+  "ZM",
   "CI",
   "SN",
+  "ML",
+  "BJ",
   "CM", // Paycrest
   "US",
   "GB",
@@ -51,6 +54,14 @@ export const SUPPORTED_RAMP_COUNTRIES = [
   "IN",
   "BR",
   "MX", // Centiiv
+]
+
+// These countries appear in the supplied payout list but do not support buys.
+export const SUPPORTED_WITHDRAW_COUNTRIES = [
+  ...SUPPORTED_RAMP_COUNTRIES,
+  "MW",
+  "TG",
+  "GA",
 ]
 
 // Country to provider mapping
