@@ -36,7 +36,7 @@ export default function DashboardHeader({
             href="/settings/profile"
             className="flex flex-col justify-center cursor-pointer"
           >
-            <span className="text-xs font-medium capitalize text-gray-20 dark:text-gray-40">
+            <span className="text-[10px] font-medium capitalize text-gray-20 dark:text-gray-40">
               {greeting}
             </span>
             <span className="text-xs font-semibold leading-tight text-black dark:text-white">

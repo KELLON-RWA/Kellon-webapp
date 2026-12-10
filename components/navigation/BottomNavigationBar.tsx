@@ -72,7 +72,7 @@ const BottomNavigationBar: FC<BottomNavigationBarProps> = ({
                   href={href}
                   className={cn(
                     // IMP START - Base Styling for Links
-                    "flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium capitalize text-gray-20 hover:text-black dark:text-gray-40 dark:hover:text-white",
+                    "flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 text-xs font-medium capitalize text-gray-20 hover:text-black dark:text-gray-40 dark:hover:text-white",
                     // IMP END - Base Styling for Links
 
                     // IMP START - Apply Active Link Styling

@@ -119,7 +119,7 @@ const AssetCard: FC<AssetCardProps> = ({
         {isValueLoading && !hideBalances ? (
           <span className="mt-1 block h-3 w-16 animate-pulse rounded-full bg-gray-100 dark:bg-secondary-60 lg:h-3.5 lg:w-20" />
         ) : (
-          <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400 xs:text-xs lg:text-sm">
+          <p className="text-[10px] font-medium text-gray-500 dark:text-gray-400 lg:text-sm">
             {hideBalances ? "••••••" : value}
           </p>
         )}

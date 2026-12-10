@@ -71,7 +71,7 @@ export default function PortfolioBalanceCard({
                     currency === "LOCAL" ? "USD" : "LOCAL",
                   )
                 }
-                className="ml-1 cursor-pointer rounded-full border border-black/10 bg-primary-99 px-1.5 py-0.5 text-[9px] font-bold text-primary-50 transition hover:border-black/20 hover:text-primary-30 dark:border-white/10 dark:bg-transparent dark:text-gray-40 dark:hover:text-white md:border-black/10 md:bg-primary-99 md:text-[8px] md:text-primary-50 md:hover:text-primary-30 md:dark:border-white/10 md:dark:bg-white/5 md:dark:text-primary-80 md:dark:hover:text-primary-90"
+                className="ml-1 cursor-pointer rounded-full border border-black/10 bg-primary-99 px-1.5 py-0.5 text-[10px] font-bold text-primary-50 transition hover:border-black/20 hover:text-primary-30 dark:border-white/10 dark:bg-transparent dark:text-gray-40 dark:hover:text-white md:border-black/10 md:bg-primary-99 md:text-[8px] md:text-primary-50 md:hover:text-primary-30 md:dark:border-white/10 md:dark:bg-white/5 md:dark:text-primary-80 md:dark:hover:text-primary-90"
               >
                 {isLocalDisplay ? "USD" : localCurrency}
               </button>
@@ -113,7 +113,7 @@ export default function PortfolioBalanceCard({
             {isPortfolioLoading && isBalanceVisible ? (
               <SkeletonLine className="mt-3 h-4 w-24 md:w-32" />
             ) : (
-              <p className="mt-1 text-xs font-semibold text-gray-20 dark:text-gray-40 md:mt-2 md:max-w-xl md:text-base md:dark:text-white/70 min-[1024px]:mt-1 min-[1024px]:text-sm">
+              <p className="mt-1 text-[10px] font-semibold text-gray-20 dark:text-gray-40 md:mt-2 md:max-w-xl md:text-base md:dark:text-white/70 min-[1024px]:mt-1 min-[1024px]:text-sm">
                 {isBalanceVisible
                   ? secondaryBalanceLabel
                   : hiddenSecondaryBalanceLabel}

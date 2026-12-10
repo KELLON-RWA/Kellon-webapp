@@ -59,11 +59,11 @@ export default function PortfolioAllocationPanel({
       : undefined;
 
   return (
-    <section className="hidden rounded-xl border border-black/10 bg-white/80 p-5 shadow-none dark:border-white/10 dark:bg-secondary-50 min-[1280px]:col-span-full min-[1280px]:flex min-[1280px]:min-h-[190px] min-[1280px]:border-0 min-[1280px]:!bg-white/80 min-[1280px]:p-4 min-[1280px]:shadow-none min-[1280px]:flex-col min-[1280px]:items-stretch min-[1280px]:dark:!bg-secondary-50">
+    <section className="hidden rounded-xl border border-black/10 bg-white/80 p-5 shadow-none dark:border-white/10 dark:bg-secondary-50 min-[1280px]:col-span-full min-[1280px]:flex min-[1280px]:min-h-[190px] min-[1280px]:border-0 min-[1280px]:!bg-white/80 min-[1280px]:p-5 min-[1280px]:shadow-none min-[1280px]:flex-col min-[1280px]:items-stretch min-[1280px]:dark:!bg-secondary-50">
       <h3 className="text-base font-semibold text-cryptoNight dark:text-white">
         Portfolio allocation
       </h3>
-      <div className="flex flex-1 items-center gap-5 pt-1">
+      <div className="flex flex-1 items-center gap-5 pt-4">
         <div
           className={cn(
             "relative grid h-28 w-28 shrink-0 place-items-center rounded-full transition-all",
@@ -90,7 +90,7 @@ export default function PortfolioAllocationPanel({
         </div>
 
         {total > 0 ? (
-          <div className="min-w-0 flex-1 space-y-2 text-xs">
+          <div className="min-w-0 flex-1 space-y-3 text-xs">
             <AllocationRow
               color="bg-primary-70"
               label="Stablecoins"

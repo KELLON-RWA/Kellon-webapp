@@ -106,7 +106,7 @@ export default function SystemUpdatesPanel() {
           <div
             role="status"
             aria-label="Loading system updates"
-            className="min-h-[80px] animate-pulse rounded-[20px] border border-primary-70/30 bg-white/80 dark:bg-secondary-50"
+            className="min-h-[64px] animate-pulse rounded-[20px] border border-primary-70/30 bg-white/80 dark:bg-secondary-50 md:min-h-[80px]"
           />
         ) : (
           <div className="relative overflow-hidden rounded-[20px] border border-primary-70/30 bg-white/80 dark:bg-black2/60">
@@ -115,7 +115,7 @@ export default function SystemUpdatesPanel() {
               tabIndex={0}
               role="region"
               aria-label="System updates. Swipe up or down to browse."
-              className="h-[80px] touch-pan-y snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-70 [&::-webkit-scrollbar]:hidden"
+              className="h-[64px] touch-pan-y snap-y snap-mandatory overflow-y-auto overscroll-y-contain [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-70 md:h-[80px] [&::-webkit-scrollbar]:hidden"
               onScroll={(event) => {
                 const viewport = event.currentTarget;
                 if (viewport.clientHeight)
@@ -140,7 +140,7 @@ export default function SystemUpdatesPanel() {
                   key={notification.id}
                   type="button"
                   tabIndex={updateIndex === activeIndex ? 0 : -1}
-                  className="group relative flex h-[80px] w-full shrink-0 cursor-pointer snap-start snap-always items-center gap-3 overflow-hidden py-3 pl-10 pr-12 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-70 sm:gap-4 sm:pr-14"
+                  className="group relative flex h-[64px] w-full shrink-0 cursor-pointer snap-start snap-always items-center gap-3 overflow-hidden py-3 pl-10 pr-12 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-70 sm:gap-4 sm:pr-14 md:h-[80px]"
                   onClick={() => {
                     setSelected(notification);
                     if (!notification.readAt)
@@ -152,7 +152,7 @@ export default function SystemUpdatesPanel() {
                 >
                   <span className="relative z-10 min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="line-clamp-2 text-sm font-semibold leading-5 text-cryptoNight dark:text-white">
+                      <span className="line-clamp-2 text-[10px] font-bold leading-5 tracking-tight text-cryptoNight dark:text-white md:text-sm md:font-semibold md:tracking-normal">
                         {notification.subject || "Kellon update"}
                       </span>
                       {!notification.readAt && (

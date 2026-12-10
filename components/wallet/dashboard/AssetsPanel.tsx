@@ -120,7 +120,7 @@ export default function AssetsPanel({
                 setActiveTable(table);
                 setSearchQuery("");
               }}
-              className={`rounded-md px-3 py-1.5 text-sm font-semibold transition ${
+              className={`rounded-md px-3 py-1.5 text-base font-semibold transition lg:text-sm ${
                 activeTable === table
                   ? "bg-white text-cryptoNight shadow-sm dark:bg-secondary-60 dark:text-white"
                   : "text-gray-500 hover:text-cryptoNight dark:text-gray-40 dark:hover:text-white"

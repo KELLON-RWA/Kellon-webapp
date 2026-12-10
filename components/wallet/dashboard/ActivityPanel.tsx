@@ -34,7 +34,7 @@ export default function ActivityPanel({
   transactionsError,
 }: ActivityPanelProps) {
   return (
-    <div className="order-7 flex max-h-[420px] w-full flex-col space-y-4 overflow-hidden min-[1024px]:order-none min-[1024px]:col-span-full min-[1024px]:max-h-[240px] min-[1024px]:space-y-2 min-[1024px]:!border-0 min-[1024px]:!bg-white/80 min-[1024px]:!shadow-none min-[1024px]:dark:!bg-secondary-50 lg:h-[240px] lg:max-h-[240px] lg:space-y-2 lg:rounded-xl lg:border lg:border-white/70 lg:bg-white/60 lg:p-4 lg:shadow-sm lg:shadow-primary-90/20 lg:backdrop-blur-xl lg:dark:border-white/10 lg:dark:bg-transparent lg:dark:shadow-none">
+    <div className="order-7 flex max-h-[420px] w-full flex-col space-y-4 overflow-hidden min-[1024px]:order-none min-[1024px]:col-span-full min-[1024px]:max-h-[240px] min-[1024px]:space-y-2 min-[1024px]:!border-0 min-[1024px]:!bg-white/80 min-[1024px]:!shadow-none min-[1024px]:dark:!bg-secondary-50 lg:h-[240px] lg:max-h-[240px] lg:space-y-2 lg:rounded-xl lg:border lg:border-white/70 lg:bg-white/60 lg:p-4 lg:shadow-sm lg:shadow-primary-90/20 lg:backdrop-blur-xl lg:dark:border-white/10 lg:dark:bg-transparent lg:dark:shadow-none min-[1280px]:h-[300px] min-[1280px]:max-h-[300px] min-[1280px]:space-y-3 min-[1280px]:p-5">
       <div className="lg:hidden">
         <Link
           href="/transactions"
@@ -91,7 +91,7 @@ export default function ActivityPanel({
                 <Link
                   key={transaction.id}
                   href={`/transactions/${transaction.id}`}
-                  className="flex cursor-pointer items-center justify-between gap-2 border-b border-black/10 px-2.5 py-3 transition-colors last:border-b-0 hover:bg-primary-99/80 dark:border-white/10 dark:hover:bg-secondary-60/40 xs:gap-3 xs:px-3 min-[1024px]:gap-2 min-[1024px]:px-2.5 min-[1024px]:py-1.5 lg:gap-3 lg:px-3 lg:py-1.5"
+                  className="flex cursor-pointer items-center justify-between gap-2 border-b border-black/10 px-2.5 py-3 transition-colors last:border-b-0 hover:bg-primary-99/80 dark:border-white/10 dark:hover:bg-secondary-60/40 xs:gap-3 xs:px-3 min-[1024px]:gap-2 min-[1024px]:px-2.5 min-[1024px]:py-1.5 lg:gap-3 lg:px-3 lg:py-1.5 min-[1280px]:py-2.5"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2 xs:gap-3 min-[1024px]:gap-2 lg:gap-3">
                     <div

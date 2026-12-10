@@ -5,7 +5,7 @@ function Skeleton({ className }: { className: string }) {
 export default function MainRouteLoading() {
   return (
     <div
-      className="mx-auto w-full max-w-[1600px] space-y-6 px-4 pb-32 pt-4 md:space-y-6 md:px-6 md:pb-12 md:pt-28 min-[1024px]:max-w-none min-[1024px]:space-y-4 min-[1024px]:px-6 min-[1024px]:pt-24 min-[1200px]:px-8"
+      className="mx-auto w-full max-w-[1600px] space-y-6 px-4 pb-32 pt-4 md:space-y-6 md:px-6 md:pb-12 md:pt-28 min-[1024px]:max-w-none min-[1024px]:space-y-4 min-[1024px]:px-6 min-[1024px]:!pt-6 min-[1200px]:px-8"
       aria-busy="true"
       aria-label="Loading wallet"
     >
