@@ -50,15 +50,18 @@ export default function ActivityPanel({
         </Link>
       </div>
 
-      <div className="hidden items-end justify-between lg:flex">
-        <h3 className="text-base font-semibold leading-tight tracking-normal text-black dark:text-white">
-          Recent Activity
-        </h3>
+      <div className="hidden lg:block">
         <Link
           href="/transactions"
-          className="cursor-pointer text-xs font-semibold text-primary-60 transition hover:text-primary-50 dark:text-primary-80 dark:hover:text-primary-70"
+          className="group inline-flex items-center gap-1 text-black dark:text-white"
         >
-          See All
+          <h3 className="text-base font-semibold leading-tight tracking-normal">
+            Recent Activity
+          </h3>
+          <ChevronRight
+            aria-hidden="true"
+            className="h-5 w-5 transition-transform group-hover:translate-x-0.5"
+          />
         </Link>
       </div>
 
@@ -70,8 +73,8 @@ export default function ActivityPanel({
           text={transactionsError}
         />
       ) : recentTransactions.length > 0 ? (
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-          <div className="overflow-hidden rounded-xl border border-black/10 bg-white/80 shadow-sm shadow-primary-90/10 dark:border-white/10 dark:bg-secondary-50 dark:shadow-none">
+        <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-black/10 bg-white/80 shadow-sm shadow-primary-90/10 dark:border-white/10 dark:bg-secondary-50 dark:shadow-none">
+          <div className="h-full overflow-y-auto">
             {recentTransactions.map((transaction) => {
               const symbol = getTransactionSymbol(transaction);
               const displaySymbol = isStockTransaction(transaction)
