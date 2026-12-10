@@ -21,7 +21,7 @@ import ChainIcon from "@/components/wallet/ChainIcon";
 import { getChainLabel } from "@/lib/chains";
 import { cn } from "@/lib/utils";
 import type { SendableAsset } from "./send-types";
-import { formatAssetAmount } from "./send-utils";
+import { formatSendBalance } from "./send-utils";
 
 interface NetworkPickerProps {
   symbol: string;
@@ -94,8 +94,8 @@ export default function NetworkPicker({
                   <span className="block truncate text-sm font-bold text-black dark:text-white">
                     {getChainLabel(network.chain)}
                   </span>
-                  <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
-                    {formatAssetAmount(network.amount)} {symbol}
+                  <span className="mt-0.5 block text-xs text-gray-500 empty:hidden dark:text-gray-400">
+                    {formatSendBalance(network.amount, symbol)}
                   </span>
                 </span>
               </span>
@@ -127,8 +127,8 @@ export default function NetworkPicker({
       <span className="min-w-0 flex-1 truncate text-sm font-semibold">
         {getChainLabel(selectedNetwork.chain)}
       </span>
-      <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">
-        {formatAssetAmount(selectedNetwork.amount)} {symbol}
+      <span className="shrink-0 text-xs text-gray-500 empty:hidden dark:text-gray-400">
+        {formatSendBalance(selectedNetwork.amount, symbol)}
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-gray-500" />
     </button>

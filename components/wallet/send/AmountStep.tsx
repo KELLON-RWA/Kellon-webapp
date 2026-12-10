@@ -5,6 +5,7 @@ import Keypad from "@/components/Keypad";
 import BridgeDeficitButton from "@/components/wallet/bridge/BridgeDeficitButton";
 import FlowActionFooter from "@/components/wallet/shared/FlowActionFooter";
 import { formatNumberWithCommas } from "@/lib/format-number-with-comma";
+import { formatMaxInputAmount } from "@/lib/token-amount";
 import { cn } from "@/lib/utils";
 import {
   Form,
@@ -49,14 +50,20 @@ export default function AmountStep({
     Number.isFinite(amountValue) &&
     amountValue > (selectedAsset?.amount || 0);
   const hasAmount = amount.length > 0;
+  const maxAmount = formatMaxInputAmount(
+    selectedAsset?.amount,
+    Math.min(selectedAsset?.decimals ?? 6, 6),
+  );
+  const deficit = formatAssetAmount(amountValue - (selectedAsset?.amount || 0));
   const quickAmounts = [
     ...QUICK_PERCENTAGES.map((percentage) => ({
       label: `${percentage}%`,
-      value: formatAssetAmount(
+      value: formatMaxInputAmount(
         ((selectedAsset?.amount || 0) * percentage) / 100,
+        Math.min(selectedAsset?.decimals ?? 6, 6),
       ),
     })),
-    { label: "Max", value: formatAssetAmount(selectedAsset?.amount || 0) },
+    { label: "Max", value: maxAmount },
   ];
 
   const QuickAmountButtons = () => (
@@ -150,9 +157,7 @@ export default function AmountStep({
                       />
                       <button
                         type="button"
-                        onClick={() =>
-                          onAmountChange(String(selectedAsset?.amount || 0))
-                        }
+                        onClick={() => onAmountChange(maxAmount)}
                         className="absolute right-2 top-1/2 hidden -translate-y-1/2 cursor-pointer rounded-full border border-black/10 px-2.5 py-1 text-xs font-semibold text-primary-60 transition hover:border-primary-60/30 hover:bg-primary-70/5 dark:border-white/10 dark:hover:bg-white/5 md:block"
                       >
                         Max
@@ -171,9 +176,9 @@ export default function AmountStep({
           {isOverBalance ? (
             <>
               <p className="text-xs font-medium text-red-500 dark:text-red-400">
-                Insufficient balance. You need{" "}
-                {formatAssetAmount(amountValue - (selectedAsset?.amount || 0))}{" "}
-                more {selectedAsset?.symbol || "asset"}.
+                {deficit === "0"
+                  ? "Insufficient balance. Please enter a smaller amount."
+                  : `Insufficient balance. You need ${deficit} more ${selectedAsset?.symbol || "asset"}.`}
               </p>
               <BridgeDeficitButton onClick={onBridge} />
             </>

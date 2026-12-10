@@ -107,6 +107,12 @@ export function formatAssetAmount(value: number): string {
   }).format(value);
 }
 
+/** Display-only formatting; the full balance remains available for transfers. */
+export function formatSendBalance(value: number, symbol?: string): string {
+  if (value > 0 && value < 0.01) return "";
+  return `${formatAssetAmount(value)}${symbol ? ` ${symbol}` : ""}`;
+}
+
 export function groupSendableAssets(
   assets: SendableAsset[],
 ): SendableAssetGroup[] {

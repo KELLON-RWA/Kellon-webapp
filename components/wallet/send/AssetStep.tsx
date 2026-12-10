@@ -9,7 +9,7 @@ import FlowEmptyState from "@/components/wallet/shared/FlowEmptyState";
 import { getChainLabel } from "@/lib/chains";
 import { cn } from "@/lib/utils";
 import type { RecipientKind, SendableAsset, SendableAssetGroup } from "./send-types";
-import { formatAssetAmount, groupSendableAssets } from "./send-utils";
+import { formatSendBalance, groupSendableAssets } from "./send-utils";
 import NetworkPicker from "./NetworkPicker";
 
 interface AssetStepProps {
@@ -141,8 +141,8 @@ export default function AssetStep({
                   >
                     {group.symbol}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs text-gray-500">
-                    {formatAssetAmount(group.balance)}
+                  <span className="mt-0.5 block truncate text-xs text-gray-500 empty:hidden">
+                    {formatSendBalance(group.balance)}
                   </span>
                 </span>
               </button>
@@ -176,8 +176,8 @@ export default function AssetStep({
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-black dark:text-white">
                 {getChainLabel(selectedNetwork.chain)}
               </span>
-              <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">
-                {formatAssetAmount(selectedNetwork.amount)} {activeGroup.symbol}
+              <span className="shrink-0 text-xs text-gray-500 empty:hidden dark:text-gray-400">
+                {formatSendBalance(selectedNetwork.amount, activeGroup.symbol)}
               </span>
             </div>
           )}

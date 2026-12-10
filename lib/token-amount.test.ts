@@ -15,6 +15,13 @@ describe("token-amount", () => {
       expect(parsed <= onChain).toBe(true);
     });
 
+    it("keeps a rounded-up six-decimal balance within the available amount", () => {
+      const balance = 23.3702589;
+      const max = formatMaxInputAmount(balance, 6);
+      expect(max).toBe("23.370258");
+      expect(Number(max)).toBeLessThanOrEqual(balance);
+    });
+
     it("handles zero, empty, and negative values cleanly", () => {
       expect(formatMaxInputAmount(0)).toBe("0");
       expect(formatMaxInputAmount("")).toBe("0");
