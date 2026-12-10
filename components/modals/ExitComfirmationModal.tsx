@@ -41,14 +41,14 @@ export function ExitConfirmation({
           <button
             type="button"
             onClick={onStay}
-            className="h-11 min-w-0 cursor-pointer rounded-xl border border-black/5 bg-white px-2 text-xs font-bold text-black transition-all hover:bg-gray-50 active:scale-[0.98] dark:border-white/10 dark:bg-secondary-50 dark:text-white dark:hover:bg-secondary-60/50 sm:h-12 sm:rounded-2xl sm:px-4 sm:text-sm"
+            className="h-12 min-w-0 cursor-pointer rounded-2xl border border-black/5 bg-white px-4 text-sm font-bold text-black transition-all hover:bg-gray-50 active:scale-[0.98] dark:border-white/10 dark:bg-secondary-50 dark:text-white dark:hover:bg-secondary-60/50"
           >
             {stayLabel}
           </button>
           <button
             type="button"
             onClick={onLeave}
-            className="h-11 min-w-0 cursor-pointer rounded-xl border-none bg-red-500 px-2 text-xs font-bold text-white transition-all hover:bg-red-600 active:scale-[0.98] dark:bg-red-600 dark:hover:bg-red-500 sm:h-12 sm:rounded-2xl sm:px-4 sm:text-sm"
+            className="h-12 min-w-0 cursor-pointer rounded-2xl border-none bg-red-500 px-4 text-sm font-bold text-white transition-all hover:bg-red-600 active:scale-[0.98] dark:bg-red-600 dark:hover:bg-red-500"
           >
             {leaveLabel}
           </button>

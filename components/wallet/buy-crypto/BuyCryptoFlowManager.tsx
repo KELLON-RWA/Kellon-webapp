@@ -27,6 +27,7 @@ const BuyCryptoFlowManager = () => {
         onLeave={() => router.push("/")}
         title="Cancel this purchase?"
         description="Your purchase details have not been submitted and will be discarded."
+        stayLabel="Continue purchase"
         leaveLabel="Cancel purchase"
       />
     </>
