@@ -99,7 +99,11 @@ export default function AssetNetworkIcon({
             sizes.network,
           )}
         >
-          <ChainIcon name={network} size={sizes.networkSize} />
+          <ChainIcon
+            name={network}
+            size={sizes.networkSize}
+            className="!h-full !w-full"
+          />
         </div>
       ) : null}
     </div>
