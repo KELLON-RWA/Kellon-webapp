@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Asset, User } from "@/types/db";
 import {
+  availableNumber,
+  sumAvailable,
   getPreferredStockPrice,
   getMaxUsableBalanceForChain,
   getSafeExternalUrl,
@@ -12,7 +14,33 @@ import {
   sanitizeWikidataIndustry,
   uint8ArrayToBase64,
 } from "./earn-utils";
-import { getDisplayStockName } from "./EarnPage";
+
+describe("available financial values", () => {
+  it("distinguishes zero from missing or invalid values", () => {
+    expect(availableNumber(0)).toBe(0);
+    expect(availableNumber("0")).toBe(0);
+    expect(availableNumber(null)).toBeUndefined();
+    expect(availableNumber("")).toBeUndefined();
+    expect(availableNumber("invalid")).toBeUndefined();
+  });
+
+  it("does not silently omit unavailable holdings", () => {
+    expect(sumAvailable([])).toBe(0);
+    expect(sumAvailable([100, "25"])).toBe(125);
+    expect(sumAvailable([100, null])).toBeUndefined();
+  });
+});
+import { getDisplayStockName, getListingChange } from "./EarnPage";
+import type { StockListing } from "@/services/api/stocks";
+
+describe("stock price changes", () => {
+  it("distinguishes missing data from a real zero", () => {
+    const listing = { change24hPercentage: null } as unknown as StockListing;
+    expect(getListingChange(listing)).toBeUndefined();
+    expect(getListingChange(listing, -1.5)).toBe(-1.5);
+    expect(getListingChange({ ...listing, change24hPercentage: 0 })).toBe(0);
+  });
+});
 
 function profileWithAssets(
   assets: Array<Pick<Asset, "symbol" | "chain" | "amount">>,

@@ -11,6 +11,19 @@ export function toNumber(value: number | string | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+export function availableNumber(value: unknown): number | undefined {
+  if (value == null || (typeof value !== "number" && typeof value !== "string") || (typeof value === "string" && !value.trim())) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+export function sumAvailable(values: unknown[]): number | undefined {
+  const parsed = values.map(availableNumber);
+  return parsed.some((value) => value === undefined)
+    ? undefined
+    : parsed.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+}
+
 const CHAIN_ALIASES: Record<string, string> = {
   bsc: "bnb",
   binance: "bnb",

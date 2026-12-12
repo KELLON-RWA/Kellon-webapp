@@ -7,6 +7,7 @@ import { useRealtime } from "@/components/providers/RealtimeProvider";
 import {
   ArrowRight,
   Building2,
+  CircleHelp,
   ChartLine,
   ChevronLeft,
   ChevronRight,
@@ -22,6 +23,8 @@ import { getRwaCategory, RWA_CATEGORIES } from "@/lib/rwa-category";
 import { getRwaApy } from "@/lib/rwa-yield";
 import AssetNetworkIcon from "@/components/wallet/AssetNetworkIcon";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,10 +67,12 @@ const StockActionDialog = dynamic(() => import("./StockActionDialog"), {
   ssr: false,
 });
 import {
+  availableNumber,
   formatApy,
   formatUsd,
   getPositionValue,
   getProtocolName,
+  sumAvailable,
   toNumber,
 } from "./earn-utils";
 import { getStockCharts, StockSparkline } from "./StockSparkline";
@@ -156,8 +161,8 @@ export function getListingChange(
     listing.changePercentage,
     listing.change,
   ]
-    .map((value) => Number(value))
-    .find(Number.isFinite);
+    .map(availableNumber)
+    .find((value) => value !== undefined);
 
   return change ?? yahooChange;
 }
@@ -602,8 +607,39 @@ function StockListSkeleton({ category }: { category: "stocks" | "rwa" }) {
 type BalanceSummaryStat = {
   label: string;
   value: string;
+  explanation?: string;
   tone?: "default" | "positive" | "negative";
 };
+
+function MetricLabel({ label, explanation }: { label: string; explanation: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {label}
+      <span className="hidden [@media(hover:hover)]:inline-flex">
+        <TooltipProvider>
+          <Tooltip delayDuration={100}>
+            <TooltipTrigger asChild>
+              <button type="button" aria-label={`About ${label}`} className="rounded text-gray-30 focus-visible:outline-2 focus-visible:outline-primary-60 dark:text-gray-40">
+                <CircleHelp size={13} aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-56 text-left text-xs leading-4">{explanation}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </span>
+      <span className="inline-flex [@media(hover:hover)]:hidden">
+        <Popover>
+          <PopoverTrigger asChild>
+            <button type="button" aria-label={`About ${label}`} className="rounded text-gray-30 focus-visible:outline-2 focus-visible:outline-primary-60 dark:text-gray-40">
+              <CircleHelp size={13} aria-hidden="true" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-56 rounded-md text-left text-xs font-normal leading-4" side="top">{explanation}</PopoverContent>
+        </Popover>
+      </span>
+    </span>
+  );
+}
 
 function MobileBalanceSummary({
   label,
@@ -639,7 +675,7 @@ function MobileBalanceSummary({
           canToggleCurrency={canToggleCurrency}
           onToggleCurrency={onToggleCurrency}
         />
-        <p className="mt-2 truncate text-2xl font-extrabold text-cryptoNight tabular-nums min-[360px]:text-3xl dark:text-white">
+        <p className="mt-2 break-all text-2xl font-extrabold text-cryptoNight tabular-nums min-[360px]:text-3xl dark:text-white">
           {value}
         </p>
         {secondaryValue ? (
@@ -663,11 +699,11 @@ function MobileBalanceSummary({
               )}
             >
               <p className="min-h-6 text-[8px] leading-3 font-medium text-gray-30 min-[360px]:text-[9px] dark:text-gray-40">
-                {stat.label}
+                {stat.explanation ? <MetricLabel label={stat.label} explanation={stat.explanation} /> : stat.label}
               </p>
               <p
                 className={cn(
-                  "mt-1 truncate text-xs font-bold tabular-nums text-cryptoNight dark:text-white",
+                  "mt-1 break-words text-xs font-bold tabular-nums text-cryptoNight dark:text-white",
                   stat.tone === "positive" &&
                     "text-emerald-600 dark:text-emerald-300",
                   stat.tone === "negative" &&
@@ -763,8 +799,8 @@ export default function EarnPage({ profile }: EarnPageProps) {
     !isLocalRateLoading &&
     localExchangeRate > 0;
 
-  const formatStockPrice = (price: number) =>
-    isShowingLocalStockPrices
+  const formatStockPrice = (price: number | undefined) =>
+    price === undefined || !Number.isFinite(price) || price <= 0 ? "—" : isShowingLocalStockPrices
       ? formatCurrencyAmount(price * localExchangeRate, localCurrency)
       : formatUsd(price);
   const portfolioCurrency = isShowingLocalStockPrices ? localCurrency : "USD";
@@ -1285,7 +1321,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
       return marketIndices.map((idx) => ({
         symbol: idx.symbol,
         name: idx.name,
-        price: Number(idx.price) || 0,
+        price: availableNumber(idx.price),
         currency: idx.currency,
         change: idx.change24hPercentage,
       }));
@@ -1297,7 +1333,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
       .map((stock) => ({
         symbol: getDisplayStockSymbol(stock.symbol, stock.provider),
         name: getDisplayStockName(stock.name),
-        price: Number(stock.price) || 0,
+        price: availableNumber(stock.price),
         currency: stock.currency,
         change: getListingChange(stock),
       }));
@@ -1312,27 +1348,24 @@ export default function EarnPage({ profile }: EarnPageProps) {
     );
   }, [activeTab, stockPortfolio?.holdings, stocks]);
   const categoryPortfolio = useMemo(() => {
-    const totalPortfolioValue = categoryPortfolioHoldings.reduce(
-      (total, holding) => total + toNumber(holding.currentValue),
-      0,
-    );
-    const totalCostBasis = categoryPortfolioHoldings.reduce(
-      (total, holding) => total + toNumber(holding.costBasis),
-      0,
-    );
-    const totalUnrealizedPnL = categoryPortfolioHoldings.reduce(
-      (total, holding) => total + toNumber(holding.unrealizedPnL),
-      0,
-    );
+    const hasHoldings = Array.isArray(stockPortfolio?.holdings);
+    const totalPortfolioValue = hasHoldings ? sumAvailable(categoryPortfolioHoldings.map((holding) => holding.currentValue)) : undefined;
+    const totalCostBasis = hasHoldings ? sumAvailable(categoryPortfolioHoldings.map((holding) => holding.costBasis)) : undefined;
+    const totalUnrealizedPnL = hasHoldings ? sumAvailable(categoryPortfolioHoldings.map((holding) => holding.unrealizedPnL)) : undefined;
 
     return {
       totalPortfolioValue,
       totalCostBasis,
       totalUnrealizedPnL,
       totalUnrealizedPnLPercentage:
-        totalCostBasis > 0 ? (totalUnrealizedPnL / totalCostBasis) * 100 : 0,
+        totalCostBasis !== undefined && totalCostBasis > 0 && totalUnrealizedPnL !== undefined ? (totalUnrealizedPnL / totalCostBasis) * 100 : undefined,
     };
-  }, [categoryPortfolioHoldings]);
+  }, [categoryPortfolioHoldings, stockPortfolio]);
+  const portfolioValueLabel = categoryPortfolio.totalPortfolioValue === undefined ? "—" : formatPortfolioValue(categoryPortfolio.totalPortfolioValue);
+  const costBasisLabel = categoryPortfolio.totalCostBasis === undefined ? "—" : formatPortfolioValue(categoryPortfolio.totalCostBasis);
+  const pnl = categoryPortfolio.totalUnrealizedPnL;
+  const pnlPercentage = categoryPortfolio.totalUnrealizedPnLPercentage;
+  const pnlLabel = pnl === undefined ? "—" : `${pnl > 0 ? "+" : ""}${formatPortfolioValue(pnl)}${pnlPercentage === undefined ? "" : ` (${pnlPercentage.toFixed(2)}%)`}`;
   const isYieldLoading = opportunitiesLoading || positionsLoading;
   const isLoading = activeTab === "yield" ? isYieldLoading : stocksLoading;
   const error =
@@ -1894,8 +1927,8 @@ export default function EarnPage({ profile }: EarnPageProps) {
               <>
                 <MobileBalanceSummary
                   label={`${assetCategoryLabel} portfolio value`}
-                  value={formatPortfolioValue(categoryPortfolio.totalPortfolioValue)}
-                  secondaryValue={formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue)}
+                  value={portfolioValueLabel}
+                  secondaryValue={categoryPortfolio.totalPortfolioValue === undefined ? undefined : formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue)}
                   flag={flag}
                   currency={portfolioCurrency}
                   localCurrency={localCurrency}
@@ -1904,23 +1937,25 @@ export default function EarnPage({ profile }: EarnPageProps) {
                   stats={[
                     {
                       label: "Total return (PnL)",
-                      value: `${categoryPortfolio.totalUnrealizedPnL >= 0 ? "+" : ""}${formatPortfolioValue(categoryPortfolio.totalUnrealizedPnL)} (${categoryPortfolio.totalUnrealizedPnLPercentage.toFixed(2)}%)`,
+                      value: pnlLabel,
+                      explanation: "Estimated gain or loss on current holdings, before selling fees.",
                       tone:
-                        categoryPortfolio.totalUnrealizedPnL > 0
+                        pnl !== undefined && pnl > 0
                           ? "positive"
-                          : categoryPortfolio.totalUnrealizedPnL < 0
+                          : pnl !== undefined && pnl < 0
                             ? "negative"
                             : "default",
                     },
                     {
                       label: "Cost basis",
-                      value: formatPortfolioValue(categoryPortfolio.totalCostBasis),
+                      value: costBasisLabel,
+                      explanation: "The reported purchase cost of your current holdings.",
                     },
                   ]}
                 />
 
                 {/* Portfolio Performance Summary */}
-                {stockPortfolio && (
+                {
                   <div className="relative mb-8 hidden min-h-[178px] overflow-hidden rounded-xl border border-black/10 bg-[#faf8fa] p-5 md:block dark:border-white/10 dark:bg-secondary-50/40 dark:backdrop-blur-xl">
                     <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(194,72,159,0.10),transparent_65%)] dark:bg-[linear-gradient(110deg,rgba(194,72,159,0.13),transparent_65%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%),linear-gradient(to_right,#151522_35%,transparent_70%)]" />
 
@@ -1934,9 +1969,9 @@ export default function EarnPage({ profile }: EarnPageProps) {
                         onToggleCurrency={togglePortfolioCurrency}
                       />
                       <p className="mt-3 text-4xl font-extrabold tabular-nums text-cryptoNight dark:text-white">
-                        {formatPortfolioValue(categoryPortfolio.totalPortfolioValue)}
+                        {portfolioValueLabel}
                       </p>
-                      {formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue) ? (
+                      {categoryPortfolio.totalPortfolioValue !== undefined && formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue) ? (
                         <p className="mt-1 text-xs font-semibold text-gray-20 dark:text-gray-40">
                           {formatSecondaryPortfolioValue(categoryPortfolio.totalPortfolioValue)}
                         </p>
@@ -1945,40 +1980,33 @@ export default function EarnPage({ profile }: EarnPageProps) {
                       <div className="mt-6 grid grid-cols-2 gap-2 md:absolute md:right-0 md:top-1/2 md:mt-0 md:w-[46%] md:-translate-y-1/2">
                         <div className="border-l border-black/10 px-3 py-1 dark:border-white/15">
                           <p className="text-xs font-medium text-gray-30 dark:text-gray-40">
-                            Total return (PnL)
+                            <MetricLabel label="Total return (PnL)" explanation="Estimated gain or loss on current holdings, before selling fees." />
                           </p>
                           <p
                             className={cn(
                               "mt-2 text-lg font-bold tabular-nums",
-                              categoryPortfolio.totalUnrealizedPnL > 0
+                              pnl !== undefined && pnl > 0
                                 ? "text-emerald-600 dark:text-emerald-300"
-                                : categoryPortfolio.totalUnrealizedPnL < 0
+                                : pnl !== undefined && pnl < 0
                                   ? "text-rose-600 dark:text-rose-300"
                                   : "text-cryptoNight dark:text-white",
                             )}
                           >
-                            {categoryPortfolio.totalUnrealizedPnL >= 0
-                              ? "+"
-                              : ""}
-                            {formatPortfolioValue(categoryPortfolio.totalUnrealizedPnL)} (
-                            {categoryPortfolio.totalUnrealizedPnLPercentage.toFixed(
-                              2,
-                            )}
-                            %)
+                            {pnlLabel}
                           </p>
                         </div>
                         <div className="border-l border-black/10 px-3 py-1 dark:border-white/15">
                           <p className="text-xs font-medium text-gray-30 dark:text-gray-40">
-                            Cost basis
+                            <MetricLabel label="Cost basis" explanation="The reported purchase cost of your current holdings." />
                           </p>
                           <p className="mt-2 text-lg font-bold tabular-nums text-cryptoNight dark:text-white">
-                            {formatPortfolioValue(categoryPortfolio.totalCostBasis)}
+                            {costBasisLabel}
                           </p>
                         </div>
                       </div>
                     </div>
                   </div>
-                )}
+                }
               </>
             )}
 
@@ -2230,7 +2258,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="text-sm font-normal tabular-nums text-cryptoNight dark:text-white">
-                            {formatStockPrice(Number(stock.price) || 0)}
+                            {formatStockPrice(availableNumber(stock.price))}
                           </p>
                           {activeTab === "rwa" ? (
                             <p className="mt-0.5 text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
@@ -2437,7 +2465,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             </td>
                             <td className="px-4 py-3.5 text-right">
                               <p className="font-normal tabular-nums text-cryptoNight dark:text-white">
-                                {formatStockPrice(Number(stock.price) || 0)}
+                                {formatStockPrice(availableNumber(stock.price))}
                               </p>
                               <p className="text-[10px] font-semibold uppercase text-gray-30 dark:text-gray-40">
                                 {isShowingLocalStockPrices
