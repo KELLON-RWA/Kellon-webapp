@@ -101,7 +101,7 @@ export default function TopMoversPanel({
   }, [uniqueListings, chartData, view]);
 
   return (
-    <section className="hidden rounded-xl border border-black/10 bg-white/80 p-5 shadow-none dark:border-white/10 dark:bg-secondary-50 min-[1280px]:block min-[1280px]:border-0 min-[1280px]:!bg-white/80 min-[1280px]:p-5 min-[1280px]:shadow-none min-[1280px]:dark:!bg-secondary-50">
+    <section className="hidden rounded-xl border border-black/10 bg-white/80 p-5 shadow-none dark:border-white/10 dark:bg-secondary-50 min-[1280px]:block min-[1280px]:!bg-white/80 min-[1280px]:p-5 min-[1280px]:shadow-none min-[1280px]:dark:!bg-secondary-50">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-base font-semibold text-cryptoNight dark:text-white">
           Top movers (24h)
@@ -117,7 +117,7 @@ export default function TopMoversPanel({
       {isListingsLoading || isLoading ? (
         <TopMoversListSkeleton />
       ) : movers.length > 0 ? (
-        <div className="mt-3 overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
+        <div className="mt-3 overflow-hidden">
           {movers.map(({ listing, ticker, change }) => {
             const positive = change >= 0;
             return (

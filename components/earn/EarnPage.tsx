@@ -422,9 +422,9 @@ function PortfolioSummarySkeleton({ metricCount }: { metricCount: 2 | 3 }) {
       role="status"
       aria-busy="true"
       aria-label="Loading portfolio summary"
-      className="relative mb-6 overflow-hidden rounded-xl border border-white/70 bg-white/70 p-5 shadow-sm shadow-primary-90/30 backdrop-blur-xl md:mb-8 md:rounded-2xl md:p-7 dark:border-white/10 dark:bg-secondary-50/40 dark:shadow-none"
+      className="relative mb-6 overflow-hidden rounded-xl border border-black/10 bg-[#faf8fa] p-5 md:mb-8 md:p-7 dark:border-white/10 dark:bg-secondary-50/40 dark:backdrop-blur-xl"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(138,22,133,0.18),transparent_48%),linear-gradient(115deg,rgba(255,255,255,0.7),rgba(246,232,242,0.42)_48%,rgba(255,255,255,0.16))] dark:bg-[radial-gradient(circle_at_16%_0%,rgba(193,92,165,0.42),transparent_52%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(194,72,159,0.10),transparent_65%)] dark:bg-[linear-gradient(110deg,rgba(194,72,159,0.13),transparent_65%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%),linear-gradient(to_right,#151522_35%,transparent_70%)]" />
       <div className="relative animate-pulse">
         <div className="h-2.5 w-32 rounded bg-gray-90 dark:bg-white/10" />
         <div className="mt-3 h-9 w-36 rounded bg-gray-90 dark:bg-white/10" />
@@ -627,8 +627,8 @@ function MobileBalanceSummary({
   stats: BalanceSummaryStat[];
 }) {
   return (
-    <section className="relative mb-6 overflow-hidden rounded-xl border border-white/70 bg-white/70 p-4 shadow-sm shadow-primary-90/30 backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-secondary-50/40 dark:shadow-none">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(138,22,133,0.18),transparent_48%),linear-gradient(115deg,rgba(255,255,255,0.7),rgba(246,232,242,0.42)_48%,rgba(255,255,255,0.16))] dark:bg-[radial-gradient(circle_at_16%_0%,rgba(193,92,165,0.42),transparent_52%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%)]" />
+    <section className="relative mb-6 overflow-hidden rounded-xl border border-black/10 bg-[#faf8fa] p-4 md:hidden dark:border-white/10 dark:bg-secondary-50/40 dark:backdrop-blur-xl">
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(194,72,159,0.10),transparent_65%)] dark:bg-[linear-gradient(110deg,rgba(194,72,159,0.13),transparent_65%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%),linear-gradient(to_right,#151522_35%,transparent_70%)]" />
 
       <div className="relative">
         <PortfolioCurrencyLabel
@@ -1526,9 +1526,9 @@ export default function EarnPage({ profile }: EarnPageProps) {
                 ]}
               />
 
-              <section className="relative mb-8 hidden overflow-hidden rounded-2xl border border-white/70 bg-white/70 p-7 shadow-sm shadow-primary-90/30 backdrop-blur-xl md:block dark:border-white/10 dark:bg-secondary-50/40 dark:shadow-none">
-                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(138,22,133,0.18),transparent_48%),linear-gradient(115deg,rgba(255,255,255,0.7),rgba(246,232,242,0.42)_48%,rgba(255,255,255,0.16))] dark:bg-[radial-gradient(circle_at_16%_0%,rgba(193,92,165,0.42),transparent_52%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%)]" />
-                <div className="relative">
+              <section className="relative mb-8 hidden min-h-[178px] overflow-hidden rounded-xl border border-black/10 bg-[#faf8fa] p-5 md:block dark:border-white/10 dark:bg-secondary-50/40 dark:backdrop-blur-xl">
+                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(194,72,159,0.10),transparent_65%)] dark:bg-[linear-gradient(110deg,rgba(194,72,159,0.13),transparent_65%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%),linear-gradient(to_right,#151522_35%,transparent_70%)]" />
+                <div className="relative md:pr-[48%]">
                   <PortfolioCurrencyLabel
                     label="Total portfolio balance"
                     flag={flag}
@@ -1545,8 +1545,8 @@ export default function EarnPage({ profile }: EarnPageProps) {
                       {formatSecondaryPortfolioValue(totalSupplied)}
                     </p>
                   ) : null}
-                  <div className="mt-8 grid max-w-xl grid-cols-2 border-t border-gray-80 pt-5 dark:border-white/10">
-                    <div className="pr-6">
+                  <div className="mt-6 grid grid-cols-2 gap-2 md:absolute md:right-0 md:top-1/2 md:mt-0 md:w-[46%] md:-translate-y-1/2">
+                    <div className="border-l border-black/10 px-3 py-1 dark:border-white/15">
                       <p className="text-xs font-medium text-gray-30 dark:text-gray-40">
                         Active pools
                       </p>
@@ -1554,7 +1554,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                         {activePositions.length}
                       </p>
                     </div>
-                    <div className="border-l border-gray-80 px-6 dark:border-white/10">
+                    <div className="border-l border-black/10 px-3 py-1 dark:border-white/15">
                       <p className="text-xs font-medium text-gray-30 dark:text-gray-40">
                         Average APY
                       </p>
@@ -1921,10 +1921,10 @@ export default function EarnPage({ profile }: EarnPageProps) {
 
                 {/* Portfolio Performance Summary */}
                 {stockPortfolio && (
-                  <div className="relative mb-8 hidden overflow-hidden rounded-2xl border border-white/70 bg-white/70 p-7 shadow-sm shadow-primary-90/30 backdrop-blur-xl md:block dark:border-white/10 dark:bg-secondary-50/40 dark:shadow-none">
-                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(138,22,133,0.18),transparent_48%),linear-gradient(115deg,rgba(255,255,255,0.7),rgba(246,232,242,0.42)_48%,rgba(255,255,255,0.16))] dark:bg-[radial-gradient(circle_at_16%_0%,rgba(193,92,165,0.42),transparent_52%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%)]" />
+                  <div className="relative mb-8 hidden min-h-[178px] overflow-hidden rounded-xl border border-black/10 bg-[#faf8fa] p-5 md:block dark:border-white/10 dark:bg-secondary-50/40 dark:backdrop-blur-xl">
+                    <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(194,72,159,0.10),transparent_65%)] dark:bg-[linear-gradient(110deg,rgba(194,72,159,0.13),transparent_65%),radial-gradient(circle_at_90%_20%,rgba(255,255,255,0.1),transparent_40%),linear-gradient(to_right,#151522_35%,transparent_70%)]" />
 
-                    <div className="relative">
+                    <div className="relative md:pr-[48%]">
                       <PortfolioCurrencyLabel
                         label={`${assetCategoryLabel} portfolio value`}
                         flag={flag}
@@ -1942,8 +1942,8 @@ export default function EarnPage({ profile }: EarnPageProps) {
                         </p>
                       ) : null}
 
-                      <div className="mt-8 grid max-w-xl grid-cols-2 border-t border-gray-80 pt-5 dark:border-white/10">
-                        <div className="pr-8">
+                      <div className="mt-6 grid grid-cols-2 gap-2 md:absolute md:right-0 md:top-1/2 md:mt-0 md:w-[46%] md:-translate-y-1/2">
+                        <div className="border-l border-black/10 px-3 py-1 dark:border-white/15">
                           <p className="text-xs font-medium text-gray-30 dark:text-gray-40">
                             Total return (PnL)
                           </p>
@@ -1967,7 +1967,7 @@ export default function EarnPage({ profile }: EarnPageProps) {
                             %)
                           </p>
                         </div>
-                        <div className="border-l border-gray-80 pl-8 dark:border-white/10">
+                        <div className="border-l border-black/10 px-3 py-1 dark:border-white/15">
                           <p className="text-xs font-medium text-gray-30 dark:text-gray-40">
                             Cost basis
                           </p>
@@ -2028,18 +2028,18 @@ export default function EarnPage({ profile }: EarnPageProps) {
                   {marketEtfs.map((idx) => (
                     <div
                       key={idx.symbol}
-                      className="flex min-h-[100px] w-[39%] min-w-[142px] shrink-0 snap-start flex-col rounded-xl border border-gray-80 bg-white/60 p-2.5 dark:border-white/10 dark:bg-secondary-50/50 md:min-h-[116px] md:w-44 md:min-w-44 md:p-3"
+                      className="flex min-h-[120px] w-[46%] min-w-[160px] shrink-0 snap-start flex-col rounded-xl border border-gray-80 bg-white/60 p-2.5 dark:border-white/10 dark:bg-secondary-50/50 md:min-h-[116px] md:w-44 md:min-w-44 md:p-3"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-cryptoNight dark:text-white">
                           {idx.symbol}
                         </span>
                       </div>
-                      <p className="mt-0.5 line-clamp-2 flex-1 text-[9px] leading-[0.875rem] text-gray-30 dark:text-gray-40 md:mt-1 md:text-[11px] md:leading-4">
+                      <p className="mt-0.5 flex-1 break-words text-[10px] leading-4 text-gray-30 dark:text-gray-40 md:mt-1 md:text-[11px]">
                         {idx.name}
                       </p>
-                      <div className="mt-2 flex items-baseline justify-between gap-1 md:mt-3">
-                        <p className="truncate text-xs font-bold text-cryptoNight dark:text-white min-[360px]:text-sm md:text-base">
+                      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-1 gap-y-0.5 md:mt-3">
+                        <p className="min-w-0 break-words text-xs font-bold text-cryptoNight dark:text-white min-[360px]:text-sm md:text-base">
                           {formatStockPrice(idx.price)}
                         </p>
                         {idx.change !== undefined ? (

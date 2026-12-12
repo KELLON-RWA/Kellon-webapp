@@ -59,7 +59,7 @@ export default function PortfolioAllocationPanel({
       : undefined;
 
   return (
-    <section className="hidden rounded-xl border border-black/10 bg-white/80 p-5 shadow-none dark:border-white/10 dark:bg-secondary-50 min-[1280px]:col-span-full min-[1280px]:flex min-[1280px]:min-h-[190px] min-[1280px]:border-0 min-[1280px]:!bg-white/80 min-[1280px]:p-5 min-[1280px]:shadow-none min-[1280px]:flex-col min-[1280px]:items-stretch min-[1280px]:dark:!bg-secondary-50">
+    <section className="hidden rounded-xl border border-black/10 bg-white/80 p-5 shadow-none dark:border-white/10 dark:bg-secondary-50 min-[1280px]:col-span-full min-[1280px]:flex min-[1280px]:min-h-[190px] min-[1280px]:!bg-white/80 min-[1280px]:p-5 min-[1280px]:shadow-none min-[1280px]:flex-col min-[1280px]:items-stretch min-[1280px]:dark:!bg-secondary-50">
       <h3 className="text-base font-semibold text-cryptoNight dark:text-white">
         Portfolio allocation
       </h3>

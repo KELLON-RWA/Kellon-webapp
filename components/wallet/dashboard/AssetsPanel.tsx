@@ -102,7 +102,7 @@ export default function AssetsPanel({
   }, [activeTable, searchQuery]);
 
   return (
-    <div className="order-3 flex w-full flex-col gap-4 lg:col-span-full lg:flex-1 lg:rounded-xl lg:border-0 lg:bg-white/80! lg:gap-3 lg:p-4 lg:shadow-none lg:dark:bg-secondary-50!">
+    <div className="order-3 flex w-full flex-col gap-4 lg:col-span-full lg:rounded-xl lg:border lg:border-black/10 lg:bg-white/80! lg:gap-3 lg:p-4 lg:shadow-none lg:dark:border-white/10 lg:dark:bg-secondary-50! min-[1280px]:flex-1">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1 rounded-lg bg-black/4 p-1 dark:bg-white/6">
           {(
@@ -332,7 +332,7 @@ function DesktopYieldTable({
 
   return (
     <div className="hidden lg:block">
-      <div className="overflow-x-auto rounded-xl border border-black/10 xl:flex xl:h-full xl:flex-1 xl:flex-col dark:border-white/10">
+      <div className="overflow-x-auto rounded-xl border border-black/10 xl:flex xl:h-full xl:flex-1 xl:flex-col xl:rounded-none xl:border-0 dark:border-white/10">
         <div className="grid min-w-175 grid-cols-[minmax(150px,1.7fr)_minmax(80px,.8fr)_80px_70px] items-center gap-2 border-b border-black/10 px-5 py-3 text-[11px] font-semibold text-gray-500 dark:border-white/10 dark:text-gray-40 xl:grid-cols-[minmax(180px,1.7fr)_minmax(105px,.9fr)_minmax(100px,.8fr)_90px] xl:gap-3">
           <span>Position</span>
           <span className="text-right">Supplied</span>
@@ -432,8 +432,8 @@ function DesktopAssetTable({
 
   return (
     <div className="hidden lg:block">
-      <div className="overflow-x-auto rounded-xl border border-black/10 xl:flex xl:h-full xl:flex-1 xl:flex-col dark:border-white/10">
-        <div className="grid min-w-205 grid-cols-[minmax(150px,1.6fr)_80px_80px_90px_58px] items-center gap-2 border-b border-black/10 px-5 py-3 text-[11px] font-semibold text-gray-500 dark:border-white/10 dark:text-gray-40 xl:grid-cols-[minmax(180px,1.7fr)_minmax(105px,.8fr)_minmax(110px,.9fr)_minmax(115px,.9fr)_minmax(95px,.7fr)] xl:gap-3">
+      <div role="region" aria-label="Asset holdings" tabIndex={0} className="max-h-[60vh] overflow-auto rounded-xl border border-black/10 focus-visible:outline-2 focus-visible:outline-primary-60 xl:rounded-none xl:border-0 dark:border-white/10">
+        <div className="sticky top-0 z-10 grid min-w-205 grid-cols-[minmax(150px,1.6fr)_80px_80px_90px_58px] items-center gap-2 border-b border-black/10 bg-white px-5 py-3 text-[11px] font-semibold text-gray-500 dark:border-white/10 dark:bg-secondary-50 dark:text-gray-40 xl:grid-cols-[minmax(180px,1.7fr)_minmax(105px,.8fr)_minmax(110px,.9fr)_minmax(115px,.9fr)_minmax(95px,.7fr)] xl:gap-3">
           <span>Asset</span>
           <span className="text-right">Balance</span>
           <span className="text-right">Price</span>
