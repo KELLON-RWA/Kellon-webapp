@@ -70,19 +70,14 @@ export default function MobileFeaturedOpportunities({
               </span>
               <h2 className="text-sm font-bold">Kellon Card</h2>
             </div>
-            <span className="rounded-full bg-primary-70 px-2 py-1 text-[10px] font-bold text-white">
-              Coming soon
-            </span>
           </div>
           <p className="mt-3 text-sm font-medium text-cryptoNight dark:text-white">
             Spend from your Kellon wallet, anywhere.
           </p>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-40">
-            A smarter way to use your stablecoins is on the way.
+            Manage your virtual dollar cards from your wallet.
           </p>
-          <div className="mt-4 inline-flex rounded-full bg-black/[0.04] px-3 py-2 text-xs font-semibold text-gray-500 dark:bg-white/[0.08] dark:text-gray-40">
-            Card updates coming soon
-          </div>
+          <Link href="/cards" className="mt-4 inline-flex rounded-full bg-black/[0.04] px-3 py-2 text-xs font-semibold text-cryptoNight dark:bg-white/[0.08] dark:text-white">Explore cards <ChevronRight className="ml-1 h-4 w-4" /></Link>
         </div>
       </section>
 

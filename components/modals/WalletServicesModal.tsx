@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   ChevronRight,
+  CreditCard,
   FileText,
   Gift,
   MoreHorizontal,
@@ -80,6 +81,12 @@ export default function WalletServicesModal({
       </div>
 
       <div className="space-y-3.5">
+        <ServiceOption
+          icon={<CreditCard className="h-6 w-6 text-pink-500" />}
+          title="Cards"
+          description="Manage your virtual cards"
+          onClick={() => { onClose(false); router.push("/cards"); }}
+        />
         <ServiceOption
           icon={<ArrowLeftRight className="h-6 w-6 text-pink-500" />}
           title="Bridge"

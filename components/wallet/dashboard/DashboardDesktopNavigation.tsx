@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
 import {
   Clock3,
+  CreditCard,
   Gift,
   Home,
   Loader2,
@@ -26,7 +27,7 @@ import type { User } from "@/types/db";
 
 const items = [
   { href: "/", label: "Home", icon: Home },
-  // { href: "/cards", label: "Cards", icon: CreditCard },
+  { href: "/cards", label: "Cards", icon: CreditCard },
   { href: "/earn", label: "Earn", icon: Icons.Earn },
   { href: "/rewards", label: "Rewards", icon: Gift },
   { href: "/transactions", label: "Activity", icon: Clock3 },
