@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,6 +23,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { ALL_SUPPORTED_COUNTRIES } from "@/lib/supported-countries";
 import { useKyc } from "@/hooks/use-kyc";
@@ -68,7 +70,7 @@ export function createKycSchema(params: {
 
   return z
     .object({
-      country: z.string().min(1, "Please select a country"),
+      country: z.string().refine((value) => ALL_SUPPORTED_COUNTRIES.some((item) => item.code === value), "Please select a valid country"),
       fullName: z
         .string()
         .trim()
@@ -87,7 +89,7 @@ export function createKycSchema(params: {
         .string()
         .min(1, "Date of birth is required")
         .refine(
-          (val) => !isNaN(Date.parse(val)),
+          (val) => /^\d{4}-\d{2}-\d{2}$/.test(val) && !isNaN(Date.parse(val)) && new Date(val).toISOString().slice(0, 10) === val,
           "Please enter a valid date of birth",
         )
         .refine((val) => {
@@ -111,13 +113,16 @@ export function createKycSchema(params: {
           const age = today.getFullYear() - birthDate.getFullYear();
           return age <= 120;
         }, "Please enter a valid date of birth"),
-      documentType: z.string(),
+      documentType: z.string().min(1, "Select an ID document"),
       documentNumber: z.string(),
       phone: z.string(),
     })
     .superRefine((data, ctx) => {
       // Document Number Validation
       if (selectedRule) {
+        if (data.documentType !== selectedRule.type) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Select a valid ID document", path: ["documentType"] });
+        }
         const rawNum = data.documentNumber
           ? data.documentNumber.replace(/\s+/g, "").toUpperCase()
           : "";
@@ -151,13 +156,13 @@ export function createKycSchema(params: {
           message: requirements?.phone?.hint || "Phone number is required",
           path: ["phone"],
         });
-      } else if (cleanPhone && requirements?.phone?.pattern) {
-        const regex = new RegExp(requirements.phone.pattern);
+      } else if (cleanPhone) {
+        const regex = requirements?.phone?.pattern ? new RegExp(requirements.phone.pattern) : /^\+[1-9]\d{6,14}$/;
         if (!regex.test(cleanPhone)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message:
-              requirements.phone.hint || "Please enter a valid phone number",
+              requirements?.phone?.hint || "Enter a valid international phone number",
             path: ["phone"],
           });
         }
@@ -183,6 +188,8 @@ export function KycDialog({
 }: KycDialogProps) {
   const { profile, requirements, isLoading, isSaving, save, loadRequirements } =
     useKyc(requiredCountry || undefined, open);
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState("");
 
   const rules = requirements?.documents ?? [];
   const phoneRequired = requirements?.phone?.required ?? false;
@@ -361,9 +368,6 @@ export function KycDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[32px] border-none bg-gray-70 sm:max-w-md dark:bg-black2">
         <DialogHeader>
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-70/10 text-primary-70">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
           <DialogTitle>Identity details</DialogTitle>
           <DialogDescription>
             {reason ||
@@ -390,29 +394,27 @@ export function KycDialog({
                     <FormLabel className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                       Country
                     </FormLabel>
-                    <FormControl>
-                      <select
-                        {...field}
-                        onChange={(event) => {
-                          field.onChange(event);
-                          handleCountryChange(event.target.value);
-                        }}
-                        className={cn(
-                          fieldClass,
-                          "w-full border px-3 text-sm cursor-pointer",
-                        )}
-                      >
-                        {ALL_SUPPORTED_COUNTRIES.map((item) => (
-                          <option
-                            key={item.code}
-                            value={item.code}
-                            className="bg-white text-black dark:bg-secondary-60 dark:text-white"
-                          >
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </FormControl>
+                    <Popover open={countryOpen} onOpenChange={(next) => { setCountryOpen(next); if (!next) { setCountrySearch(""); field.onBlur(); } }}>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button type="button" variant="outline" role="combobox" aria-expanded={countryOpen} className={cn(fieldClass, "w-full justify-between px-3 text-left text-sm font-normal hover:bg-gray-95 dark:hover:bg-secondary-60")}>
+                            <span className="truncate">{ALL_SUPPORTED_COUNTRIES.find((item) => item.code === field.value)?.name ?? "Select country"}</span>
+                            <ChevronDown className="h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="z-[60] w-[var(--radix-popover-trigger-width)] rounded-2xl border-black/10 bg-white p-2 dark:border-white/10 dark:bg-secondary-50">
+                        <Input aria-label="Search countries" value={countrySearch} onChange={(event) => setCountrySearch(event.target.value)} maxLength={80} placeholder="Search..." className="mb-2 h-10 rounded-xl bg-gray-95 dark:bg-secondary-60" />
+                        <div role="listbox" aria-label="Countries" className="max-h-60 overflow-y-auto">
+                          {ALL_SUPPORTED_COUNTRIES.filter((item) => `${item.name} ${item.code}`.toLocaleLowerCase().includes(countrySearch.trim().toLocaleLowerCase())).map((item) => (
+                            <button key={item.code} type="button" role="option" aria-selected={field.value === item.code} onClick={() => { field.onChange(item.code); handleCountryChange(item.code); setCountryOpen(false); setCountrySearch(""); field.onBlur(); }} className="flex w-full items-center justify-between rounded-lg border border-transparent px-3 py-2.5 text-left text-sm font-semibold text-gray-30 hover:border-primary-60/40 hover:bg-primary-70/5 hover:text-primary-60 focus-visible:border-primary-60/40 focus-visible:bg-primary-70/5 focus-visible:text-primary-60 aria-selected:border-primary-60 aria-selected:bg-primary-70/5 aria-selected:text-primary-60 dark:text-gray-40 dark:hover:bg-primary-70/10 dark:focus-visible:bg-primary-70/10 dark:aria-selected:bg-primary-70/10">
+                              {item.name}{field.value === item.code ? <Check className="h-4 w-4" /> : null}
+                            </button>
+                          ))}
+                          {!ALL_SUPPORTED_COUNTRIES.some((item) => `${item.name} ${item.code}`.toLocaleLowerCase().includes(countrySearch.trim().toLocaleLowerCase())) ? <p role="status" className="px-3 py-4 text-sm text-gray-500">No matching countries.</p> : null}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                     <FormMessage className="text-xs" />
                   </FormItem>
                 )}

@@ -37,6 +37,18 @@ describe("KycDialog Zod Schema Validation", () => {
     expect(result.success).toBe(true);
   });
 
+  it("rejects unknown countries and mismatched document types", () => {
+    const schema = createKycSchema({ selectedRule: bvnRule, phoneRequired: false });
+    expect(schema.safeParse({ ...defaultValidInput, country: "XX" }).success).toBe(false);
+    expect(schema.safeParse({ ...defaultValidInput, documentType: "NATIONAL_ID" }).success).toBe(false);
+  });
+
+  it("rejects impossible dates and malformed optional phone numbers", () => {
+    const schema = createKycSchema({ selectedRule: bvnRule, phoneRequired: false });
+    expect(schema.safeParse({ ...defaultValidInput, dateOfBirth: "1995-02-30" }).success).toBe(false);
+    expect(schema.safeParse({ ...defaultValidInput, phone: "123" }).success).toBe(false);
+  });
+
   describe("fullName validation", () => {
     const schema = createKycSchema({
       selectedRule: bvnRule,
