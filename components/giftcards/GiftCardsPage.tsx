@@ -528,9 +528,6 @@ export default function GiftCardsPage({ profile }: { profile: User }) {
     return (
       <section className="mx-auto max-w-xl space-y-4 py-10 text-center">
         <Gift className="mx-auto size-10 text-primary-50" />
-        <h1 className="text-2xl font-bold text-cryptoNight dark:text-white">
-          Gift cards
-        </h1>
         <p className="text-sm text-gray-30 dark:text-gray-40">
           {program?.eligibility
             ? (ELIGIBILITY_MESSAGE[program.eligibility] ??
@@ -549,15 +546,6 @@ export default function GiftCardsPage({ profile }: { profile: User }) {
 
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-cryptoNight dark:text-white">
-          Gift cards
-        </h1>
-        <p className="text-sm text-gray-30 dark:text-gray-40">
-          Buy gift cards with your crypto, or sell gift cards you own for USDC.
-        </p>
-      </div>
-
       <div className="flex gap-2">
         {tabs
           .filter((t) => t.show)

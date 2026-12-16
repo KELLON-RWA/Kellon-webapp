@@ -6,7 +6,6 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  Loader2,
   Lock,
   LockOpen,
   Plus,
@@ -14,13 +13,25 @@ import {
   ArrowUpFromLine,
   XOctagon,
   Copy,
-  Gift,
+  ArrowRight,
+  ChevronRight,
+  ArrowLeft,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ALL_SUPPORTED_COUNTRIES } from "@/lib/supported-countries";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +40,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import TransferVerificationModal from "@/components/wallet/send/TransferVerificationModal";
+import { KycDialog } from "@/components/kyc/KycDialog";
+import { kycService } from "@/services/api/kyc";
 import { getMaxUsableBalanceForChain } from "@/components/earn/earn-utils";
 import {
   useSmartAccount,
@@ -50,18 +63,93 @@ import {
   type CardSecrets,
   type CardVerification,
   type FundingOrder,
-  type HolderAddress,
   type VirtualCard,
 } from "@/services/api/cards";
 import type { User } from "@/types/db";
-
-const CARDS_FEATURE_ENABLED = process.env.NEXT_PUBLIC_ENABLE_CARDS === "true";
 
 type VerificationType = CardVerification["verificationType"];
 type Pending = {
   run: (verification: CardVerification) => Promise<void>;
   context: "card" | "transfer";
 };
+
+const holderFormSchema = z.object({
+  line1: z.string().trim().min(1, "Enter your street address."),
+  city: z.string().trim().min(1, "Enter your city."),
+  state: z.string().trim().min(1, "Enter your state or region."),
+  zipCode: z.string().trim().min(1, "Enter your postal code.").refine((value) => /^[\p{L}\p{N}][\p{L}\p{N} -]{0,19}$/u.test(value), "Enter a valid postal code."),
+  country: z.string().trim().regex(/^[A-Za-z]{2}$/, "Select a country."),
+  phone: z.string().trim().refine((value) => !value || /^\+[1-9]\d{6,14}$/.test(value), "Use international format, for example +2348012345678."),
+});
+type HolderFormValues = z.infer<typeof holderFormSchema>;
+
+const CARD_COUNTRY_STATES: Record<string, readonly string[]> = {
+  NG: [
+    "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue",
+    "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu",
+    "Federal Capital Territory", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano",
+    "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger",
+    "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba",
+    "Yobe", "Zamfara",
+  ],
+};
+
+function SearchableCardSelect({ value, options, placeholder, onChange, onBlur }: {
+  value: string;
+  options: { value: string; label: string }[];
+  placeholder: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLocaleLowerCase();
+  const matches = options.filter((option) => option.label.toLocaleLowerCase().includes(query) || option.value.toLocaleLowerCase().includes(query));
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setSearch(""); onBlur(); } }}>
+      <PopoverTrigger asChild>
+        <FormControl>
+          <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="h-12 w-full justify-between rounded-2xl border-black/5 bg-gray-95 px-3 text-left text-sm font-normal text-black hover:bg-gray-95 dark:border-white/10 dark:bg-secondary-60 dark:text-white dark:hover:bg-secondary-60">
+            <span className="truncate">{selected?.label || placeholder}</span><ChevronDown className="h-4 w-4 opacity-50" />
+          </Button>
+        </FormControl>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] rounded-2xl border-black/10 bg-white p-2 dark:border-white/10 dark:bg-secondary-50">
+        <Input aria-label={`Search ${placeholder.toLowerCase()}`} value={search} onChange={(event) => setSearch(event.target.value)} maxLength={80} placeholder="Search..." className="mb-2 h-10 rounded-xl bg-gray-95 dark:bg-secondary-60" />
+        <div className="max-h-60 overflow-y-auto" role="listbox" aria-label={placeholder}>
+          {matches.length ? matches.map((option) => (
+            <button key={option.value} type="button" role="option" aria-selected={value === option.value} onClick={() => { onChange(option.value); setOpen(false); setSearch(""); onBlur(); }} className="flex w-full items-center justify-between rounded-lg border border-transparent px-3 py-2.5 text-left text-sm font-semibold text-gray-30 hover:border-primary-60/40 hover:bg-primary-70/5 hover:text-primary-60 focus-visible:border-primary-60/40 focus-visible:bg-primary-70/5 focus-visible:text-primary-60 aria-selected:border-primary-60 aria-selected:bg-primary-70/5 aria-selected:text-primary-60 dark:text-gray-40 dark:hover:bg-primary-70/10 dark:focus-visible:bg-primary-70/10 dark:aria-selected:bg-primary-70/10">
+              {option.label}{value === option.value ? <Check className="h-4 w-4" /> : null}
+            </button>
+          )) : <p className="px-3 py-4 text-sm text-gray-500" role="status">No matching options.</p>}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function CardsSkeleton({ showHeading = false }: { showHeading?: boolean }) {
+  return (
+    <div role="status" aria-label="Loading cards" className="space-y-8">
+      {showHeading ? <Skeleton className="h-9 w-28" /> : null}
+      <div className="space-y-4 rounded-2xl border border-black/10 p-6 dark:border-white/10">
+        <Skeleton className="h-5 w-24" />
+        {[0, 1].map((row) => (
+          <div key={row} className="flex items-center gap-4 py-3">
+            <Skeleton className="h-10 w-16 shrink-0 rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-5 w-5" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const money = (value?: number | string | null) =>
   value === null || value === undefined || value === ""
@@ -142,14 +230,14 @@ function CardFace({
     <button
       type="button"
       onClick={onClick}
-      className={`relative flex aspect-[1.586] w-full flex-col justify-between rounded-2xl p-5 text-left text-white shadow-lg transition ${
+      className={`relative isolate flex aspect-[1.586] w-full overflow-hidden flex-col justify-between rounded-2xl p-5 text-left text-white shadow-lg transition ${
         dim
           ? "bg-slate-700"
-          : "bg-gradient-to-br from-indigo-950 via-indigo-800 to-indigo-500"
+          : "bg-gradient-to-br from-[#b3479c] via-[#63265f] to-[#171a36]"
       } ${active ? "ring-2 ring-primary-50 ring-offset-2 dark:ring-offset-secondary-40" : ""}`}
     >
       <div className="flex items-center justify-between">
-        <span className="text-sm font-bold tracking-widest">KELLON</span>
+        <span className="text-sm font-bold tracking-widest">KELLON <span className="ml-2 font-normal tracking-normal text-white/70">virtual card</span></span>
         <span className="text-xs font-bold tracking-wider">
           {card.brand.toUpperCase()}
         </span>
@@ -184,13 +272,31 @@ function CardFace({
 
 export default function CardsPage({ profile }: { profile: User }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { wallets } = useWallets();
   const { getSmartAccountClient } = useSmartAccount();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const creatingCard = searchParams.get("view") === "create";
+  const setCreatingCard = (creating: boolean, replace = false) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (creating) params.set("view", "create");
+    else params.delete("view");
+    const query = params.toString();
+    const destination = query ? `${pathname}?${query}` : pathname;
+    if (replace) router.replace(destination, { scroll: false });
+    else router.push(destination, { scroll: false });
+  };
   const [secrets, setSecrets] = useState<CardSecrets | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [identityRequired, setIdentityRequired] = useState(false);
+  const [identityDialogOpen, setIdentityDialogOpen] = useState(false);
+  const [identityDetailsSaved, setIdentityDetailsSaved] = useState(false);
+  const pendingPaymentKey = `kellon-card-payment:${profile.id}`;
+  const [pendingPayment, setPendingPayment] = useState<{ operationId: string; txHash: string } | null>(null);
   const [dialog, setDialog] = useState<"issue" | "topup" | "withdraw" | null>(
     null,
   );
@@ -199,14 +305,11 @@ export default function CardsPage({ profile }: { profile: User }) {
     pending: Pending;
   } | null>(null);
 
-  const [address, setAddress] = useState<HolderAddress>({
-    line1: "",
-    city: "",
-    state: "",
-    zipCode: "",
-    country: "NG",
+  const holderForm = useForm<HolderFormValues>({
+    resolver: zodResolver(holderFormSchema),
+    defaultValues: { line1: "", city: "", state: "", zipCode: "", country: "NG", phone: "" },
   });
-  const [phone, setPhone] = useState("");
+  const holderCountry = holderForm.watch("country");
   const [brand, setBrand] = useState("Mastercard");
   const [amount, setAmount] = useState("20");
   const [chain, setChain] = useState("base");
@@ -217,22 +320,41 @@ export default function CardsPage({ profile }: { profile: User }) {
   const programQuery = useQuery({
     queryKey: ["cards-program"],
     queryFn: async () => (await cardsService.getProgram()).data,
-    enabled: CARDS_FEATURE_ENABLED,
+    retry: 1,
   });
   const program: CardProgram | undefined = programQuery.data;
   const holder = program?.holder ?? null;
   const approved = holder?.status === "APPROVED";
+  const kycProfileQuery = useQuery({
+    queryKey: ["card-holder-kyc-profile", profile.id],
+    queryFn: async () => (await kycService.getProfile()).data.profile,
+    enabled: Boolean(creatingCard && program?.enabled && !approved),
+    retry: 1,
+  });
+
+  useEffect(() => {
+    const phone = kycProfileQuery.data?.phoneE164;
+    if (phone && !holderForm.getFieldState("phone").isDirty) {
+      holderForm.setValue("phone", phone);
+    }
+  }, [holderForm, kycProfileQuery.data?.phoneE164]);
 
   const cardsQuery = useQuery({
     queryKey: ["cards-list"],
     queryFn: async () => (await cardsService.list()).data,
+    enabled: Boolean(program?.enabled),
+  });
+  const operationsQuery = useQuery({
+    queryKey: ["cards-operations"],
+    queryFn: async () => (await cardsService.listOperations()).data,
     enabled: Boolean(program?.enabled && approved),
+    refetchInterval: (query) => query.state.data?.some((operation) => !isFinalCardOperation(operation.status)) ? 10_000 : false,
   });
   const cards = useMemo(
     () => (cardsQuery.data ?? []).filter((c) => c.status !== "TERMINATED"),
     [cardsQuery.data],
   );
-  const selected = cards.find((c) => c.id === selectedId) ?? cards[0] ?? null;
+  const selected = cards.find((c) => c.id === selectedId) ?? null;
 
   const detailQuery = useQuery({
     queryKey: ["cards-detail", selected?.id],
@@ -259,11 +381,38 @@ export default function CardsPage({ profile }: { profile: User }) {
         ? a
         : (program.funding.assets[0] ?? "USDC"),
     );
-    if (holder?.address) setAddress(holder.address);
-    else setAddress((a) => ({ ...a, country: program.countries[0] ?? "NG" }));
-  }, [program, holder]);
+    const initialAddress = holder?.address;
+    const initialValues = {
+      line1: initialAddress?.line1 ?? "",
+      city: initialAddress?.city ?? "",
+      state: initialAddress?.state ?? "",
+      zipCode: initialAddress?.zipCode ?? "",
+      country: initialAddress?.country ?? program.countries[0] ?? "NG",
+    };
+    for (const key of Object.keys(initialValues) as (keyof typeof initialValues)[]) {
+      if (!holderForm.getFieldState(key).isDirty) holderForm.setValue(key, initialValues[key]);
+    }
+  }, [program, holder, holderForm]);
 
   useEffect(() => setSecrets(null), [selected?.id]);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(pendingPaymentKey);
+      if (saved) {
+        const pending = JSON.parse(saved);
+        if (typeof pending.operationId === "string" && typeof pending.txHash === "string") setPendingPayment(pending);
+      }
+    } catch { /* Storage can be unavailable. */ }
+  }, [pendingPaymentKey]);
+
+  useEffect(() => {
+    if (!secrets) return;
+    const timeout = window.setTimeout(() => setSecrets(null), 60_000);
+    const hide = () => { if (document.hidden) setSecrets(null); };
+    document.addEventListener("visibilitychange", hide);
+    return () => { window.clearTimeout(timeout); document.removeEventListener("visibilitychange", hide); };
+  }, [secrets]);
 
   const fundingType =
     dialog === "issue"
@@ -285,8 +434,14 @@ export default function CardsPage({ profile }: { profile: User }) {
 
   useEffect(() => {
     const value = Number(amount);
+    setQuote(null);
+    setQuoteError(null);
     if (!fundingType || !(value > 0)) {
       setQuote(null);
+      return;
+    }
+    if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) {
+      setQuoteError("Enter an amount with at most two decimal places.");
       return;
     }
     let live = true;
@@ -331,13 +486,16 @@ export default function CardsPage({ profile }: { profile: User }) {
     verificationArg?: CardVerification,
   ) => {
     setBusy(true);
+    beginOperation(Boolean(verificationArg));
     try {
       await run(verificationArg);
       setVerification(null);
+      endOperation();
     } catch (error) {
       if (
         !challenge(error, { run: (v) => runGuarded(run, v), context: "card" })
       ) {
+        endOperation();
         toast.error(
           error instanceof Error ? error.message : "Something went wrong",
         );
@@ -347,14 +505,14 @@ export default function CardsPage({ profile }: { profile: User }) {
     }
   };
 
-  const submitHolder = async () => {
-    if (
-      !address.line1.trim() ||
-      !address.city.trim() ||
-      !address.state.trim() ||
-      !address.zipCode.trim()
-    ) {
-      toast.error("Fill in your full address.");
+  const submitHolder = async ({ phone, ...address }: HolderFormValues) => {
+    if (!program?.countries.includes(address.country)) {
+      holderForm.setError("country", { message: "Select a supported country." });
+      return;
+    }
+    const states = CARD_COUNTRY_STATES[address.country];
+    if (states && !states.includes(address.state)) {
+      holderForm.setError("state", { message: "Select a valid state for this country." });
       return;
     }
     setBusy(true);
@@ -369,13 +527,12 @@ export default function CardsPage({ profile }: { profile: User }) {
       await programQuery.refetch();
     } catch (error) {
       const code = (error as { code?: string }).code;
-      toast.error(
-        code === "KYC_REQUIRED"
-          ? "Verify your identity in Settings first, then come back."
-          : error instanceof Error
-            ? error.message
-            : "Could not submit",
-      );
+      if (code === "KYC_REQUIRED") {
+        setIdentityRequired(true);
+        setIdentityDetailsSaved(false);
+      } else {
+        toast.error(error instanceof Error ? error.message : "Could not submit");
+      }
     } finally {
       setBusy(false);
     }
@@ -413,9 +570,14 @@ export default function CardsPage({ profile }: { profile: User }) {
         value: BigInt(c.value || "0"),
       })),
     });
+    const pending = { operationId: order.operation.id, txHash };
+    setPendingPayment(pending);
+    try { sessionStorage.setItem(pendingPaymentKey, JSON.stringify(pending)); } catch { /* Keep the payment in memory. */ }
     setStatus("Confirming your payment…");
     let op = (await cardsService.confirmPayment(order.operation.id, txHash))
       .data;
+    setPendingPayment(null);
+    try { sessionStorage.removeItem(pendingPaymentKey); } catch { /* No stored recovery record. */ }
     const started = Date.now();
     while (!isFinalCardOperation(op.status) && Date.now() - started < 180_000) {
       setStatus(
@@ -426,13 +588,18 @@ export default function CardsPage({ profile }: { profile: User }) {
             : "Loading your card…",
       );
       await sleep(4000);
-      op = (await cardsService.getOperation(op.id)).data;
+      try {
+        op = (await cardsService.getOperation(op.id)).data;
+      } catch {
+        // The payment is already reported; never ask the user to pay again.
+        break;
+      }
     }
     return op;
   };
 
   const fund = async (transferVerification?: CardVerification) => {
-    if (!quote || !program) return;
+    if (!quote || !program || pendingPayment) return;
     if (Number(quote.totalUsd) > balance) {
       toast.error(
         `You need ${Number(quote.totalUsd).toFixed(2)} ${asset} on ${CARD_CHAIN_LABELS[chain] ?? chain}.`,
@@ -471,7 +638,9 @@ export default function CardsPage({ profile }: { profile: User }) {
             ? "Your card is ready."
             : `$${op.amountUsd} added to your card.`,
         );
-        if (op.cardId) setSelectedId(op.cardId);
+        if (op.cardId) {
+          setSelectedId(op.cardId);
+        }
       } else if (
         op.status === "PAYOUT_PENDING" ||
         op.status === "PAYOUT_SENT"
@@ -490,13 +659,14 @@ export default function CardsPage({ profile }: { profile: User }) {
           "Payment confirmed. We'll notify you when the card is ready.",
         );
       }
+      if (dialog === "issue" && creatingCard) setCreatingCard(false, true);
       setDialog(null);
       setVerification(null);
       refresh();
     } catch (error) {
-      endOperation();
       if (!challenge(error, { run: (v) => fund(v), context: "transfer" })) {
-        toast.error(error instanceof Error ? error.message : "Payment failed");
+        endOperation();
+        toast.error("Unable to complete the card payment. If payment was sent, retry its confirmation above before paying again.");
       }
     } finally {
       setStickyVerificationCode(null);
@@ -539,13 +709,13 @@ export default function CardsPage({ profile }: { profile: User }) {
   const closeCard = () => {
     if (
       !window.confirm(
-        `Close the card ending ${card?.last4}? This can't be undone. Its balance, less the ${program?.pricing ? `$${program.pricing.terminationFee} ` : ""}closing fee, is sent to your wallet.`,
+        `Close the card ending ${card?.last4}? This can't be undone. Withdraw the balance first. ${program?.pricing ? `A $${program.pricing.terminationFee} closing fee applies.` : "A closing fee may apply."}`,
       )
     )
       return;
     runGuarded(async (v) => {
       await cardsService.terminate(selected!.id, v);
-      toast.success("Card closed. Its balance is on the way to your wallet.");
+      toast.success("Card closed.");
       setSelectedId(null);
       refresh();
     });
@@ -566,15 +736,31 @@ export default function CardsPage({ profile }: { profile: User }) {
     setDialog(kind);
   };
 
-  if (CARDS_FEATURE_ENABLED && programQuery.isLoading) {
-    return (
-      <section className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-primary-50" />
-      </section>
-    );
+  const startCardCreation = () => {
+    if (!program?.issuanceEnabled || pendingPayment) return;
+    setSelectedId(null);
+    setCreatingCard(true);
+  };
+
+  useEffect(() => {
+    if (creatingCard && approved && program?.issuanceEnabled && !pendingPayment) {
+      setAmount(String(Math.max(program.limits.minFundingUsd ?? 5, 10)));
+      setQuote(null);
+      setDialog("issue");
+    } else if (!creatingCard) {
+      setDialog((current) => current === "issue" ? null : current);
+    }
+  }, [creatingCard, approved, program?.issuanceEnabled, program?.limits.minFundingUsd, pendingPayment]);
+
+  if (programQuery.isLoading) {
+    return <CardsSkeleton />;
   }
 
-  if (!CARDS_FEATURE_ENABLED || !program?.enabled) {
+  if (programQuery.isError) {
+    return <section className="mx-auto max-w-xl space-y-4 py-16 text-center"><h1 className="text-xl font-bold">Cards unavailable</h1><p>We couldn’t load your card information. Please try again.</p><Button onClick={() => programQuery.refetch()}>Try again</Button></section>;
+  }
+
+  if (!program?.enabled) {
     return (
       <section className="mx-auto max-w-xl space-y-6 py-16 text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-50/10 text-primary-50">
@@ -600,44 +786,71 @@ export default function CardsPage({ profile }: { profile: User }) {
     );
   }
 
-  const field = (key: keyof HolderAddress, placeholder: string) => (
-    <Input
-      value={String(address[key] ?? "")}
-      onChange={(e) => setAddress((a) => ({ ...a, [key]: e.target.value }))}
-      placeholder={placeholder}
-      className="h-11 border-gray-80 bg-white dark:border-white/10 dark:bg-secondary-50"
-    />
+  const field = (name: "line1" | "city" | "state" | "zipCode", label: string) => (
+    <FormField control={holderForm.control} name={name} render={({ field }) => (
+      <FormItem>
+        <FormLabel className="text-xs font-semibold text-gray-500 dark:text-gray-400">{label}</FormLabel>
+        <FormControl><Input {...field} placeholder={label} className="h-12 rounded-2xl border-black/5 bg-gray-95 text-sm text-black placeholder:text-gray-400 focus-visible:ring-primary-70/20 dark:border-white/10 dark:bg-secondary-60 dark:text-white" /></FormControl>
+        <FormMessage />
+      </FormItem>
+    )} />
   );
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-cryptoNight dark:text-white">
-            Cards
-          </h1>
-          <p className="text-sm text-gray-30 dark:text-gray-40">
-            Virtual dollar cards funded from your stablecoins
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/gift-cards">
-              <Gift /> Gift cards
-            </Link>
-          </Button>
-          {approved &&
-          program.issuanceEnabled &&
-          cards.length < program.limits.maxCards ? (
-            <Button onClick={() => openDialog("issue")}>
-              <Plus /> New card
-            </Button>
-          ) : null}
-        </div>
-      </div>
+    <section className="space-y-6 md:space-y-8">
+      {pendingPayment ? <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 p-4 text-sm"><p>A card payment was sent but its confirmation is still pending. Retry confirmation before starting another card payment.</p><Button disabled={busy} onClick={async () => { setBusy(true); try { await cardsService.confirmPayment(pendingPayment.operationId, pendingPayment.txHash); setPendingPayment(null); try { sessionStorage.removeItem(pendingPaymentKey); } catch {} toast.success("Payment confirmation submitted. Your card order is being processed."); refresh(); } catch { toast.error("Couldn’t confirm the payment yet. Please try again."); } finally { setBusy(false); } }}>Retry confirmation</Button></div> : null}
+      {approved && operationsQuery.data?.length ? (
+        <section className="space-y-3 rounded-2xl border border-gray-80 bg-white p-5 dark:border-white/10 dark:bg-secondary-50">
+          <h2 className="text-sm font-semibold">Recent card orders</h2>
+          {operationsQuery.data.slice(0, 5).map((operation) => (
+            <div key={operation.id} className="flex items-center justify-between gap-3 text-sm">
+              <span>{operation.type === "ISSUE" ? "Card order" : operation.type === "TOPUP" ? "Top-up" : operation.type === "WITHDRAW" ? "Withdrawal" : "Refund"} · {money(operation.amountUsd)}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{operation.status.replaceAll("_", " ").toLowerCase()}</span>
+            </div>
+          ))}
+        </section>
+      ) : null}
 
-      {!approved ? (
-        <div className="max-w-xl space-y-4 rounded-2xl border border-gray-80 bg-white p-6 dark:border-white/10 dark:bg-secondary-50">
+      {cardsQuery.isLoading ? (
+        <CardsSkeleton />
+      ) : cardsQuery.isError ? (
+        <div className="space-y-3 rounded-2xl border border-gray-80 p-6 dark:border-white/10"><p>We couldn’t load your cards. Please try again.</p><Button onClick={() => cardsQuery.refetch()}>Try again</Button></div>
+      ) : !creatingCard && !selected ? (
+        cards.length === 0 ? (
+          <div className="flex min-h-[56dvh] flex-col items-center justify-center text-center">
+            <h2 className="text-2xl font-semibold text-black dark:text-white">You don’t have a card yet</h2>
+            <p className="mt-3 max-w-sm text-sm text-gray-500 dark:text-gray-400">Create a virtual card to make online payments.</p>
+            {program.issuanceEnabled ? (
+              <Button variant="flow" size="flow" disabled={Boolean(pendingPayment)} className="mt-8 max-w-[260px]" onClick={startCardCreation}>
+                <span className="relative z-10 flex items-center justify-center gap-2 text-sm md:text-base">Create card <ArrowRight className="h-4 w-4" /></span>
+                <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
+              </Button>
+            ) : <p className="mt-4 text-sm text-gray-500">Card creation is currently unavailable.</p>}
+          </div>
+        ) : (
+        <section className="w-full max-w-3xl rounded-2xl border border-black/10 bg-white/80 p-5 dark:border-white/10 dark:bg-secondary-50 md:p-6">
+          <h2 className="text-base font-semibold text-cryptoNight dark:text-white">Your cards</h2>
+            <div className="mt-3 divide-y divide-black/10 dark:divide-white/10">
+              {program.issuanceEnabled && cards.length < program.limits.maxCards ? (
+                <button type="button" disabled={Boolean(pendingPayment)} onClick={startCardCreation} className="flex w-full items-center gap-4 py-4 text-left transition hover:bg-black/[0.02] disabled:opacity-50 dark:hover:bg-white/5">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-70/10 text-primary-60 dark:text-primary-80"><Plus className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-cryptoNight dark:text-white">New card</span><span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">Create another virtual card</span></span>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </button>
+              ) : null}
+              {cards.map((item) => (
+                <button key={item.id} type="button" onClick={() => { setSecrets(null); setSelectedId(item.id); }} className="flex w-full items-center gap-4 py-4 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/5">
+                  <span aria-hidden="true" className="flex h-10 w-16 shrink-0 items-start rounded-lg bg-gradient-to-br from-[#b3479c] via-[#63265f] to-[#171a36] p-1.5 text-[8px] font-bold tracking-wide text-white">KELLON</span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-cryptoNight dark:text-white">{item.brand} virtual card</span><span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">•••• {item.last4} · {item.status === "FROZEN" ? "Frozen" : item.status === "ACTIVE" ? "Active" : "Inactive"}</span></span>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </button>
+              ))}
+              {cards.length >= program.limits.maxCards ? <p className="py-3 text-xs text-gray-500 dark:text-gray-400">You’ve reached the limit of {program.limits.maxCards} cards.</p> : null}
+            </div>
+        </section>
+        )
+      ) : creatingCard && !approved ? (
+        <div className="w-full space-y-6 rounded-[32px] border border-slate-100 bg-white p-6 dark:border-white/10 dark:bg-secondary-50">
           {holder?.status === "PENDING" ? (
             <>
               <h2 className="text-lg font-bold text-cryptoNight dark:text-white">
@@ -672,67 +885,87 @@ export default function CardsPage({ profile }: { profile: User }) {
                     setBusy(false);
                   }}
                 >
-                  {busy ? <Loader2 className="animate-spin" /> : null} Check
-                  status
+                  {busy ? "Checking status…" : "Check status"}
                 </Button>
               </div>
             </>
           ) : (
             <>
-              <h2 className="text-lg font-bold text-cryptoNight dark:text-white">
+              <h2 className="text-lg font-semibold text-cryptoNight dark:text-white">
                 Set up your card account
               </h2>
-              <p className="text-sm text-gray-30 dark:text-gray-40">
-                We use the identity you already verified with Kellon. Add your
-                home address to finish.
+              <p className="text-sm leading-relaxed text-gray-30 dark:text-gray-40">
+                Add your residential address to start your cardholder verification.
               </p>
+              {identityRequired ? (
+                <div role="alert" className="space-y-3 rounded-xl border border-primary-70/25 bg-primary-70/5 p-4 dark:bg-primary-70/10">
+                  <div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-cryptoNight dark:text-white">Identity verification required</p>
+                      <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">Add your identity details to continue setting up your card. Your address will stay here while you do this.</p>
+                    </div>
+                  </div>
+                  <Button type="button" variant="flowSecondary" size="action" onClick={() => setIdentityDialogOpen(true)}>Add identity details <ArrowRight className="h-4 w-4" /></Button>
+                </div>
+              ) : identityDetailsSaved ? (
+                <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs leading-relaxed text-emerald-700 dark:text-emerald-300">Identity details saved. Select Continue to try card setup again.</div>
+              ) : null}
               {holder?.status === "REJECTED" ? (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-300">
                   Verification failed:{" "}
                   {holder.reason || "check your details and try again."}
                 </div>
               ) : null}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <Form {...holderForm}>
+              <form onSubmit={holderForm.handleSubmit(submitHolder)} className="space-y-6" noValidate>
+              <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   {field("line1", "Street address")}
                 </div>
                 {field("city", "City")}
-                {field("state", "State")}
+                {CARD_COUNTRY_STATES[holderCountry] ? (
+                  <FormField control={holderForm.control} name="state" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-gray-500 dark:text-gray-400">State</FormLabel>
+                      <SearchableCardSelect value={field.value} onChange={field.onChange} onBlur={field.onBlur} placeholder="Select state" options={[
+                        ...(field.value && !CARD_COUNTRY_STATES[holderCountry].includes(field.value) ? [{ value: field.value, label: field.value }] : []),
+                        ...CARD_COUNTRY_STATES[holderCountry].map((state) => ({ value: state, label: state })),
+                      ]} />
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                ) : field("state", "State")}
                 {field("zipCode", "Postal code")}
-                <Input
-                  value={address.country}
-                  disabled
-                  className="h-11 border-gray-80 dark:border-white/10"
-                />
+                <FormField control={holderForm.control} name="country" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-gray-500 dark:text-gray-400">Country</FormLabel>
+                    <SearchableCardSelect value={field.value} onBlur={field.onBlur} placeholder="Select country" onChange={(country) => { if (country !== field.value) holderForm.setValue("state", "", { shouldDirty: true, shouldValidate: true }); field.onChange(country); }} options={program.countries.map((country) => ({ value: country, label: ALL_SUPPORTED_COUNTRIES.find((item) => item.code === country)?.name ?? country }))} />
+                    <FormMessage />
+                  </FormItem>
+                )} />
                 <div className="sm:col-span-2">
-                  <Input
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Phone, if not on your profile (e.g. +2348012345678)"
-                    className="h-11 border-gray-80 bg-white dark:border-white/10 dark:bg-secondary-50"
-                  />
+                  <FormField control={holderForm.control} name="phone" render={({ field }) => <FormItem><FormLabel className="text-xs font-semibold text-gray-500 dark:text-gray-400">Phone number <span className="font-normal text-gray-400">(optional)</span></FormLabel><FormControl><Input {...field} type="tel" autoComplete="tel" placeholder="e.g. +2348012345678" className="h-12 rounded-2xl border-black/5 bg-gray-95 text-sm text-black placeholder:text-gray-400 focus-visible:ring-primary-70/20 dark:border-white/10 dark:bg-secondary-60 dark:text-white" /></FormControl><FormMessage />{kycProfileQuery.isError ? <p className="text-xs text-gray-500 dark:text-gray-400">Couldn’t load your profile phone number. You can enter it here.</p> : null}</FormItem>} />
                 </div>
               </div>
-              <Button onClick={submitHolder} disabled={busy}>
-                {busy ? <Loader2 className="animate-spin" /> : null} Continue
+              <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">Your details are used to verify your cardholder account.</p>
+              <Button type="submit" variant="flow" size="flow" disabled={busy}>
+                {busy ? "Submitting…" : <>Continue <ArrowRight className="h-4 w-4" /></>}
               </Button>
+              </form>
+              </Form>
             </>
           )}
         </div>
-      ) : cards.length === 0 && !cardsQuery.isLoading ? (
-        <div className="max-w-xl space-y-3 rounded-2xl border border-dashed border-gray-80 p-8 text-center dark:border-white/10">
-          <CreditCard className="mx-auto size-8 text-primary-50" />
-          <p className="font-semibold text-cryptoNight dark:text-white">
-            No cards yet
-          </p>
-          <p className="text-sm text-gray-30 dark:text-gray-40">
-            Get a virtual dollar card for online payments and subscriptions.
-          </p>
-          {program.issuanceEnabled ? (
-            <Button onClick={() => openDialog("issue")}>Get a card</Button>
-          ) : null}
+      ) : creatingCard ? (
+        <div className="w-full max-w-2xl space-y-4 rounded-2xl border border-black/10 bg-white/80 p-6 dark:border-white/10 dark:bg-secondary-50">
+          <button type="button" onClick={() => setCreatingCard(false)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400"><ArrowLeft className="h-4 w-4" /> Your cards</button>
+          <h2 className="text-lg font-semibold">Cardholder verification approved</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">You can now continue to create your card.</p>
+          {program.issuanceEnabled ? <Button onClick={() => openDialog("issue")}>Continue <ArrowRight className="h-4 w-4" /></Button> : <p className="text-sm text-gray-500">Card creation is currently unavailable.</p>}
         </div>
       ) : (
+        <div className="space-y-4">
+        <button type="button" onClick={() => { setSecrets(null); setSelectedId(null); }} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-cryptoNight dark:text-gray-400 dark:hover:text-white"><ArrowLeft className="h-4 w-4" /> Your cards</button>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr]">
           <div className="space-y-4">
             {cards.map((c) => (
@@ -890,11 +1123,17 @@ export default function CardsPage({ profile }: { profile: User }) {
             </div>
           ) : null}
         </div>
+        </div>
       )}
 
       <Dialog
         open={dialog !== null}
-        onOpenChange={(open) => !busy && !open && setDialog(null)}
+        onOpenChange={(open) => {
+          if (!busy && !open) {
+            if (dialog === "issue" && creatingCard) setCreatingCard(false);
+            setDialog(null);
+          }
+        }}
       >
         <DialogContent className="border-gray-80 bg-gray-99 dark:border-white/10 dark:bg-secondary-40 sm:max-w-md">
           <DialogHeader>
@@ -907,7 +1146,7 @@ export default function CardsPage({ profile }: { profile: User }) {
             </DialogTitle>
             <DialogDescription className="text-xs text-gray-30 dark:text-gray-40">
               {dialog === "withdraw"
-                ? `Paid to your Kellon wallet in ${program.payout.asset}. $1 must stay on the card.`
+                ? `Paid to your Kellon wallet in ${program.payout.asset} once the issuer releases the funds.`
                 : "Pay from your Kellon wallet. Your card is loaded once the payment confirms."}
             </DialogDescription>
           </DialogHeader>
@@ -931,7 +1170,7 @@ export default function CardsPage({ profile }: { profile: User }) {
                 type="number"
                 inputMode="decimal"
                 min="0"
-                step="any"
+                step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder={
@@ -1056,13 +1295,13 @@ export default function CardsPage({ profile }: { profile: User }) {
               size="full"
               disabled={
                 busy ||
+                (dialog !== "withdraw" && Boolean(pendingPayment)) ||
                 !quote ||
                 (dialog !== "withdraw" && Number(quote.totalUsd) > balance)
               }
               onClick={() => (dialog === "withdraw" ? withdraw() : fund())}
             >
-              {busy ? <Loader2 className="animate-spin" /> : null}
-              {dialog === "withdraw"
+              {busy ? "Processing…" : dialog === "withdraw"
                 ? "Withdraw"
                 : quote
                   ? `Pay ${Number(quote.totalUsd).toFixed(2)} ${asset}`
@@ -1076,7 +1315,7 @@ export default function CardsPage({ profile }: { profile: User }) {
         isOpen={Boolean(verification)}
         isSubmitting={busy}
         verificationType={verification?.type ?? "email_otp"}
-        onClose={() => setVerification(null)}
+        onClose={() => { setVerification(null); endOperation(); }}
         title="Confirm it's you"
         actionNoun="card action"
         description={
@@ -1102,6 +1341,17 @@ export default function CardsPage({ profile }: { profile: User }) {
             verificationType: verification.type,
           })
         }
+      />
+      <KycDialog
+        open={identityDialogOpen}
+        onOpenChange={setIdentityDialogOpen}
+        country={holderCountry}
+        reason="Add your identity details to continue setting up your card."
+        onSaved={() => {
+          setIdentityRequired(false);
+          setIdentityDetailsSaved(true);
+          void kycProfileQuery.refetch();
+        }}
       />
     </section>
   );

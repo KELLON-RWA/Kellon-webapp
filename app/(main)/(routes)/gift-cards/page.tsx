@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import GiftCardsPage from "@/components/giftcards/GiftCardsPage";
+import FlowHeader from "@/components/wallet/shared/FlowHeader";
 import { currentProfile } from "@/lib/current-profile";
 import type { User } from "@/types/db";
 
@@ -20,5 +21,10 @@ export default async function GiftCardsRoute() {
     redirect("/");
   }
 
-  return <GiftCardsPage profile={profile} />;
+  return (
+    <div className="container mx-auto w-full max-w-4xl space-y-8 px-4 pb-28 pt-4 md:px-6 md:pb-12 md:pt-20">
+      <FlowHeader title="Gift cards" backHref="/cards" backLabel="Back to cards" />
+      <GiftCardsPage profile={profile} />
+    </div>
+  );
 }
