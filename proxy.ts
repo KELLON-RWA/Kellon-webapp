@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 const REFERRAL_COOKIE = "kellon_ref";
 const REFERRAL_CODE = /^@?[A-Za-z0-9_-]{3,64}$/;
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const onboarded = request.cookies.get("kellon_onboarded")?.value;
   const sessionToken = request.cookies.get("session_token")?.value;
 
@@ -55,13 +55,6 @@ export function middleware(request: NextRequest) {
    */
   if (onboarded && !sessionToken && !isContinuePage && !isOnboardingPage) {
     return NextResponse.redirect(new URL("/continue", request.url));
-  }
-
-  /**
-   * 3. Prevent logged-in users from visiting onboarding or login pages.
-   */
-  if (sessionToken && (isOnboardingPage || isContinuePage)) {
-    return NextResponse.redirect(new URL("/", request.url));
   }
 
   return NextResponse.next();
