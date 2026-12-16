@@ -159,15 +159,16 @@ export const isFinalCardOperation = (status: CardOperationStatus) =>
   ["COMPLETED", "FAILED", "EXPIRED", "NEEDS_REVIEW"].includes(status);
 
 const get = async <T>(path: string): Promise<ApiResponse<T>> =>
-  handleResponse<T>(await apiFetch(`/api/cards${path}`, { method: "GET" }));
+  handleResponse<T>(await apiFetch(`/api/v1/cards${path}`, { method: "GET", cache: "no-store" }));
 
 const post = async <T>(
   path: string,
   body: unknown = {},
 ): Promise<ApiResponse<T>> =>
   handleResponse<T>(
-    await apiFetch(`/api/cards${path}`, {
+    await apiFetch(`/api/v1/cards${path}`, {
       method: "POST",
+      cache: "no-store",
       body: JSON.stringify(body),
     }),
   );
@@ -198,6 +199,7 @@ export const cardsService = {
     post<CardOperation>(`/operations/${operationId}/confirm`, { txHash }),
   getOperation: (operationId: string) =>
     get<CardOperation>(`/operations/${operationId}`),
+  listOperations: (limit = 20) => get<CardOperation[]>(`/operations?limit=${limit}`),
   list: () => get<VirtualCard[]>(""),
   get: (cardId: string) => get<VirtualCard>(`/${cardId}`),
   activity: (cardId: string, page = 1) =>
