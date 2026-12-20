@@ -64,6 +64,7 @@ export interface GiftSellCardType {
   country?: string | null;
   terms?: string | null;
   minAmount?: number | null;
+  maxAmount?: number | null;
   usdRate: number;
   currency: string;
 }

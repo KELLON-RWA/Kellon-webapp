@@ -38,6 +38,9 @@ const BottomNavigationBar: FC<BottomNavigationBarProps> = ({
   const isDetailFlow =
     pathname === "/assets" ||
     pathname.startsWith("/swap") ||
+    ["/cards/virtual", "/cards/gift-cards", "/gift-cards"].some(
+      (path) => pathname === path || pathname.startsWith(`${path}/`),
+    ) ||
     pathname.startsWith("/earn/stocks/") ||
     pathname.startsWith("/earn/positions/");
 
