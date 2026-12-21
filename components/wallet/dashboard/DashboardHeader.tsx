@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import NotificationBell from "@/components/notification/NotificationBell";
 import type { User } from "@/types/db";
+import SeasonalAvatarDecoration from "@/components/SeasonalAvatarDecoration";
 
 interface DashboardHeaderProps {
   greeting: string;
@@ -16,6 +17,7 @@ export default function DashboardHeader({
     <>
       <div className="flex w-full items-center justify-between md:hidden">
         <div className="flex items-center gap-3">
+          <div className="relative h-10 w-10 shrink-0">
           <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-gray-80 bg-primary-95 transition-all group-hover:border-primary-50 dark:border-white dark:bg-primary-70">
             {profile?.image ? (
               <Image
@@ -30,6 +32,8 @@ export default function DashboardHeader({
                 {profile?.name?.charAt(0).toUpperCase() || "?"}
               </span>
             )}
+          </div>
+          <SeasonalAvatarDecoration />
           </div>
 
           <Link

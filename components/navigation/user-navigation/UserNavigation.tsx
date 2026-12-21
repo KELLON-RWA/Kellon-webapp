@@ -24,6 +24,7 @@ import toast from "react-hot-toast";
 import { MenuContent } from "./MenuContent";
 import Image from "next/image";
 import { User } from "@/types/db";
+import SeasonalAvatarDecoration from "@/components/SeasonalAvatarDecoration";
 
 // Modals
 import StellarKeyRecoveryModal from "@/components/modals/StellarRecoveryModal";
@@ -147,6 +148,7 @@ const UserNavigation: FC<{ profile: User }> = ({ profile }) => {
         >
           <DropdownMenuTrigger asChild>
             <button className="flex items-center gap-3 outline-none pr-3 rounded-full group cursor-pointer transition-colors">
+              <div className="relative h-10 w-10 shrink-0">
               <div className="w-10 h-10 rounded-full bg-primary-95 dark:bg-primary-70 flex items-center justify-center overflow-hidden border border-gray-80 dark:border-white group-hover:border-primary-50">
                 {profile?.image ? (
                   <Image
@@ -160,6 +162,8 @@ const UserNavigation: FC<{ profile: User }> = ({ profile }) => {
                     {profile?.name?.charAt(0).toUpperCase() || "?"}
                   </span>
                 )}
+              </div>
+              <SeasonalAvatarDecoration />
               </div>
             </button>
           </DropdownMenuTrigger>
