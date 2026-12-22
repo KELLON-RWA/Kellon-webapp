@@ -8,6 +8,7 @@ import { resolveVerificationType } from "./transfers";
  */
 export interface OfframpInitRequest {
   quoteId?: string;
+  batched?: boolean;
   fiatCurrency: string;
   fiatAmount?: number;
   cryptoAmount: number;
@@ -95,6 +96,7 @@ export interface OfframpResponse {
     expiresAt?: string;
   } | null;
   requiredTokenAmount?: number | string;
+  feeCall?: { to: string; data: string; value: string };
   tokenAddress?: string;
   fundingTxHash?: string;
   transaction?: {
@@ -186,10 +188,10 @@ export const offrampService = {
   initiateRamp: (body: OfframpInitRequest) => post("/api/offramp/ramp", body),
 
   initiatePaycrest: (body: OfframpInitRequest) =>
-    post("/api/offramp/paycrest", body),
+    post("/api/offramp/paycrest", { ...body, batched: true }),
 
   initiateCentiiv: (body: OfframpInitRequest) =>
-    post("/api/offramp/centiiv", body),
+    post("/api/offramp/centiiv", { ...body, batched: true }),
 
   initiateMoonpay: (body: OfframpInitRequest) =>
     post("/api/offramp/moonpay", body),

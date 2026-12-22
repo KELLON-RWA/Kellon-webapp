@@ -438,6 +438,7 @@ export const providerService = {
       currency: params.currency,
       network: params.network,
       side: params.side,
+      batched: params.side === "sell" ? "true" : undefined,
     })
 
     const res = await fetch(`/api/providers/paycrest/rate?${query}`, {
@@ -531,7 +532,7 @@ export const providerService = {
       method: "POST",
       headers: getProviderRequestHeaders(),
       credentials: "include",
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, batched: true }),
       signal,
     })
     return handleResponse(res)

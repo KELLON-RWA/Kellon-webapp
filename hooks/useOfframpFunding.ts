@@ -31,6 +31,7 @@ export interface FundableOrder {
     expiresAt?: string
   } | null
   requiredTokenAmount?: number | string
+  feeCall?: { to: string; data: string; value: string }
   tokenAddress?: string
   /** Set when the backend already funded the order (Centiiv's auto-transfer). */
   fundingTxHash?: string
@@ -152,9 +153,11 @@ export function useOfframpFunding() {
           args: [reader.address],
         })
         .catch(() => null)
-      if (typeof balance === "bigint" && balance < requiredUnits) {
+      const feeUnits = order.feeCall ? BigInt(`0x${order.feeCall.data.slice(-64)}`) : 0n
+      const totalUnits = requiredUnits + feeUnits
+      if (typeof balance === "bigint" && balance < totalUnits) {
         throw new Error(
-          `Insufficient ${tokenSymbol} in your wallet: ${formatUnits(balance, decimals)} available, ${formatUnits(requiredUnits, decimals)} needed.`,
+          `Insufficient ${tokenSymbol} in your wallet: ${formatUnits(balance, decimals)} available, ${formatUnits(totalUnits, decimals)} needed.`,
         )
       }
 
@@ -178,9 +181,14 @@ export function useOfframpFunding() {
         ).sendTransaction({
           account: smartAccountClient.account,
           chain: smartAccountClient.chain,
-          to: tokenAddress as `0x${string}`,
-          data,
-          value: 0n,
+          ...(order.feeCall
+            ? {
+                calls: [
+                  { to: tokenAddress as `0x${string}`, data, value: 0n },
+                  { to: order.feeCall.to as `0x${string}`, data: order.feeCall.data as `0x${string}`, value: BigInt(order.feeCall.value) },
+                ],
+              }
+            : { to: tokenAddress as `0x${string}`, data, value: 0n }),
         })) as string
       } finally {
         setStickyVerificationCode(null)
