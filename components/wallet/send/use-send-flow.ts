@@ -31,6 +31,8 @@ import { getActiveChains } from "@/lib/chains"
 import { normalizeBridgeChain } from "@/lib/bridge-assets"
 import { isStablecoinSymbol } from "@/lib/dashboard-utils"
 import { clampDust, toBaseUnits } from "@/lib/token-amount"
+import { useSolanaSendFee } from "@/hooks/useSolanaSendFee"
+import { feeShortfallMessage } from "@/lib/solana-send-fee"
 import { beginOperation, endOperation } from "@/services/api"
 import {
   createPublicClient,
@@ -982,6 +984,35 @@ export function useSendFlow(profile: User) {
       .slice(0, 5)
   }, [profile.transactions])
 
+  const isSolanaSend = selectedAsset
+    ? normalizeBridgeChain(selectedAsset.chain) === "solana"
+    : false
+  const solanaRecipient = {
+    toAddress:
+      recipientKind === "solana"
+        ? recipientInput.trim()
+        : verifiedRecipient?.addresses?.solana || undefined,
+    recipientEmail:
+      recipientKind === "email" ? recipientInput.trim().toLowerCase() : undefined,
+    recipientTag:
+      recipientKind === "tag" ? recipientInput.trim().replace(/^@/, "") : undefined,
+  }
+  const {
+    fee: sendFee,
+    isLoading: isSendFeeLoading,
+    refresh: refreshSendFee,
+  } = useSolanaSendFee(
+    step === "review" && isSolanaSend,
+    selectedAsset?.symbol,
+    solanaRecipient,
+  )
+  const acceptedFee = sendFee?.total
+  const sendFeeError = feeShortfallMessage(
+    amountValue,
+    Number(selectedAsset?.amount ?? 0),
+    sendFee,
+  )
+
   // ── Transfer execution ─────────────────────────────────────────────────────
   const executeTransfer = useCallback(
     async (verification?: {
@@ -1044,7 +1075,10 @@ export function useSendFlow(profile: User) {
         if (chainLower === "stellar") {
           response = await transferService.transferStellar(transferPayload)
         } else if (chainLower === "solana") {
-          response = await transferService.transferSolana(transferPayload)
+          response = await transferService.transferSolana({
+            ...transferPayload,
+            acceptedFee,
+          })
         } else {
           // Privy is still hydrating; `wallets` is [] until it settles, so a click
           // straight after page load would otherwise read as "no wallet".
@@ -1310,20 +1344,24 @@ export function useSendFlow(profile: User) {
           setVerificationRequest(null)
         }
         endOperation()
+        if (isSolanaSend) refreshSendFee()
         toast.error(fallbackMsg)
       } finally {
         setIsSubmitting(false)
       }
     },
     [
+      acceptedFee,
       amountValue,
       getSmartAccountClient,
       isAmountValid,
       isCurrentRecipientVerified,
       isRecipientValid,
+      isSolanaSend,
       profile.chainAccounts,
       recipientInput,
       recipientKind,
+      refreshSendFee,
       selectedAsset,
       verifiedRecipient,
       wallets,
@@ -1435,10 +1473,14 @@ export function useSendFlow(profile: User) {
         (!isWalletAddress && !isCurrentRecipientVerified))) ||
     (step === "asset" && !selectedAsset) ||
     (step === "amount" && !isAmountValid) ||
+    (step === "review" && (isSendFeeLoading || Boolean(sendFeeError))) ||
     (step === "review" && isSubmitting)
 
   // ── Public API (identical surface to original hook) ───────────────────────
   return {
+    sendFee,
+    isSendFeeLoading,
+    sendFeeError,
     amount,
     amountForm,
     amountValue,

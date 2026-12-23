@@ -8,6 +8,8 @@ import { toast } from "sonner"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { getChainLabel } from "@/lib/chains"
 import { giftService } from "@/services/api/gifts"
+import { useSolanaSendFee } from "@/hooks/useSolanaSendFee"
+import { feeShortfallMessage } from "@/lib/solana-send-fee"
 import {
   transferService,
   type TransferRecipient,
@@ -437,6 +439,24 @@ export function useGiftFlow(profile: User) {
     updateStep("review")
   }, [canReview, form, updateStep])
 
+  const isSolanaGift = selectedChain.toLowerCase() === "solana"
+  const {
+    fee: sendFee,
+    isLoading: isSendFeeLoading,
+    refresh: refreshSendFee,
+  } = useSolanaSendFee(step === "review" && isSolanaGift, selectedSymbol, {
+    toAddress: verifiedRecipient?.addresses?.solana || undefined,
+    recipientEmail: isEmailRecipient ? normalizedRecipientKey : undefined,
+    recipientTag: isEmailRecipient
+      ? undefined
+      : normalizedRecipient.replace(/^@/, ""),
+  })
+  const sendFeeError = feeShortfallMessage(
+    amountValue,
+    Number(selectedAsset?.amount ?? 0),
+    sendFee,
+  )
+
   const handleSendGift = useCallback(async () => {
     if (!selectedAsset || !canSend) return
 
@@ -452,6 +472,7 @@ export function useGiftFlow(profile: User) {
         amount: amountValue,
         symbol: selectedAsset.symbol,
         chain: selectedAsset.chain,
+        acceptedFee: sendFee?.total,
         message: message.trim() || undefined,
         templateId: selectedTemplate.id,
         title:
@@ -461,6 +482,7 @@ export function useGiftFlow(profile: User) {
       })
       setIsSuccessOpen(true)
     } catch (error) {
+      if (isSolanaGift) refreshSendFee()
       toast.error(
         error instanceof Error ? error.message : "Unable to send gift.",
       )
@@ -472,9 +494,12 @@ export function useGiftFlow(profile: User) {
     canSend,
     cardTitle,
     isEmailRecipient,
+    isSolanaGift,
     message,
     normalizedRecipient,
+    refreshSendFee,
     selectedAsset,
+    sendFee?.total,
     selectedTemplate,
   ])
 
@@ -496,7 +521,10 @@ export function useGiftFlow(profile: User) {
     isVerifyingRecipient,
     hasEnoughBalance,
     canReview,
-    canSend,
+    canSend: canSend && !isSendFeeLoading && !sendFeeError,
+    sendFee,
+    isSendFeeLoading,
+    sendFeeError,
     isSending,
     isSuccessOpen,
     isExitOpen,

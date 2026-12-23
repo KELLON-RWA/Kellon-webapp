@@ -9,6 +9,7 @@ export interface SendGiftPayload {
   message?: string;
   templateId?: string;
   title?: string;
+  acceptedFee?: string;
 }
 
 export interface Gift {

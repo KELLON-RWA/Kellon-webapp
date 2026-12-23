@@ -1,4 +1,5 @@
 import type { AssetType } from "@/types/db"
+import type { SolanaSendFee } from "@/lib/solana-send-fee"
 import { ApiResponse, apiFetch, handleResponse } from "."
 
 export interface InternalTransferPayload {
@@ -339,6 +340,8 @@ export interface TransferStellarPayload {
 }
 
 export interface TransferSolanaPayload {
+  /** The fee total the user was shown; the backend never charges more. */
+  acceptedFee?: string
   amount: number | string
   symbol: string
   toAddress?: string
@@ -462,6 +465,21 @@ export const transferService = {
         "Content-Type": "application/json",
         "x-platform": getPlatformHeader(),
       },
+      body: JSON.stringify(body),
+    })
+
+    return handleTransferResponse(res)
+  },
+
+  quoteSolanaSend: async (body: {
+    symbol: string
+    toAddress?: string
+    recipientEmail?: string
+    recipientTag?: string
+  }): Promise<ApiResponse<{ fee: SolanaSendFee }>> => {
+    const res = await apiFetch("/api/transfers/solana/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     })
 

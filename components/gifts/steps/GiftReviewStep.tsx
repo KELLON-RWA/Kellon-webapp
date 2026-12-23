@@ -8,6 +8,7 @@ import {
   GIFT_CARD_CLASS,
 } from "../gift-types"
 import { GIFT_TEMPLATES } from "../gift-utils"
+import { totalDebit, type SolanaSendFee } from "@/lib/solana-send-fee"
 
 interface GiftReviewStepProps {
   template: (typeof GIFT_TEMPLATES)[number]
@@ -20,6 +21,9 @@ interface GiftReviewStepProps {
   isSending: boolean
   canSend: boolean
   onSend: () => void
+  fee?: SolanaSendFee | null
+  isFeeLoading?: boolean
+  feeError?: string | null
 }
 
 export default function GiftReviewStep({
@@ -33,6 +37,9 @@ export default function GiftReviewStep({
   isSending,
   canSend,
   onSend,
+  fee = null,
+  isFeeLoading,
+  feeError,
 }: GiftReviewStepProps) {
   return (
     <section className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5">
@@ -74,15 +81,34 @@ export default function GiftReviewStep({
                   Network Fee
                 </dt>
                 <dd className="text-sm font-bold text-black dark:text-white">
-                  Gasless (Free)
+                  {isFeeLoading
+                    ? "Calculating..."
+                    : fee && Number(fee.total) > 0
+                      ? `${fee.networkFee} ${fee.asset}`
+                      : "Gasless (Free)"}
                 </dd>
               </div>
+              {fee?.opensAccount ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                      Account Opening
+                    </dt>
+                    <dd className="text-sm font-bold text-black dark:text-white">
+                      {fee.accountFee} {fee.asset}
+                    </dd>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    One-time Solana cost, because this wallet has never held {fee.asset}.
+                  </p>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
                   Total Debit
                 </dt>
                 <dd className="text-sm font-bold text-black dark:text-white">
-                  {amount || "0"} {symbol}
+                  {fee ? totalDebit(Number(amount), fee) : amount || "0"} {symbol}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4">
@@ -94,6 +120,11 @@ export default function GiftReviewStep({
                 </dd>
               </div>
             </dl>
+            {feeError ? (
+              <p role="alert" className="mt-4 text-sm font-medium text-red-500">
+                {feeError}
+              </p>
+            ) : null}
           </div>
         </div>
       </div>

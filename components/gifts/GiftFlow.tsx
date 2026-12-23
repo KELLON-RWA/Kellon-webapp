@@ -55,6 +55,9 @@ export default function GiftFlow({ profile }: GiftFlowProps) {
     hasEnoughBalance,
     canReview,
     canSend,
+    sendFee,
+    isSendFeeLoading,
+    sendFeeError,
     isSending,
     isSuccessOpen,
     isExitOpen,
@@ -151,6 +154,9 @@ export default function GiftFlow({ profile }: GiftFlowProps) {
         }
         message={message}
         isSending={isSending}
+        fee={sendFee}
+        isFeeLoading={isSendFeeLoading}
+        feeError={sendFeeError}
         canSend={canSend}
         onSend={handleSendGift}
       />

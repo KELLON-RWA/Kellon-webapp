@@ -90,6 +90,9 @@ export default function SendFlow({ profile }: SendFlowProps) {
     selfRecipientError,
     step,
     submitTransfer,
+    sendFee,
+    isSendFeeLoading,
+    sendFeeError,
     submitTransferVerification,
     resendTransferVerification,
     verificationRequest,
@@ -308,6 +311,9 @@ export default function SendFlow({ profile }: SendFlowProps) {
               selectedAsset={selectedAsset}
               recipientInput={recipientInput}
               recipientKind={recipientKind}
+              fee={sendFee}
+              isFeeLoading={isSendFeeLoading}
+              feeError={sendFeeError}
             />
           ) : null}
         </section>

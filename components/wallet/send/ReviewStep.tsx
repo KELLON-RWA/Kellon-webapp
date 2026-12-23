@@ -10,12 +10,16 @@ import {
   getTokenIconUrl,
   truncateMiddle,
 } from "./send-utils";
+import { totalDebit, type SolanaSendFee } from "@/lib/solana-send-fee";
 
 interface ReviewStepProps {
   amountValue: number;
   selectedAsset: SendableAsset | null;
   recipientInput: string;
   recipientKind: RecipientKind;
+  fee?: SolanaSendFee | null;
+  isFeeLoading?: boolean;
+  feeError?: string | null;
 }
 
 function ReviewRow({
@@ -46,6 +50,9 @@ export default function ReviewStep({
   selectedAsset,
   recipientInput,
   recipientKind,
+  fee,
+  isFeeLoading,
+  feeError,
 }: ReviewStepProps) {
   const networkName = getChainLabel(selectedAsset?.chain);
   const assetSymbol = selectedAsset?.symbol || "--";
@@ -83,6 +90,27 @@ export default function ReviewStep({
               <span className="truncate">{networkName}</span>
             </span>
           </ReviewRow>
+          {isFeeLoading ? (
+            <ReviewRow label="Network fee" value="Calculating..." />
+          ) : null}
+          {fee && Number(fee.total) > 0 ? (
+            <>
+              <div className="h-px w-full bg-slate-200 dark:bg-white/5" />
+              <ReviewRow label="Network fee" value={`${fee.networkFee} ${fee.asset}`} />
+              {fee.opensAccount ? (
+                <div className="space-y-1">
+                  <ReviewRow label="Account opening" value={`${fee.accountFee} ${fee.asset}`} />
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    One-time Solana cost, because this wallet has never held {fee.asset}.
+                  </p>
+                </div>
+              ) : null}
+              <ReviewRow label="Total" value={`${totalDebit(amountValue, fee)} ${assetSymbol}`} />
+            </>
+          ) : null}
+          {feeError ? (
+            <p role="alert" className="text-sm font-medium text-red-500">{feeError}</p>
+          ) : null}
         </div>
       </section>
     </div>
