@@ -94,11 +94,15 @@ export interface OfframpResponse {
     address?: string;
     memo?: string;
     expiresAt?: string;
+    network?: string;
+    currency?: string;
+    amount?: string | number;
   } | null;
   requiredTokenAmount?: number | string;
   feeCall?: { to: string; data: string; value: string };
   tokenAddress?: string;
   fundingTxHash?: string;
+  fundingStatus?: string;
   transaction?: {
     id?: string;
     transactionId?: string;
@@ -201,6 +205,9 @@ export const offrampService = {
 
   initiateRamphub: (body: OfframpInitRequest) =>
     post("/api/offramp/ramphub", body),
+
+  initiateBreez: (body: OfframpInitRequest) =>
+    post("/api/offramp/breez", body),
 
   /** Opens a MoneyGram Ramps widget session for the user's Stellar wallet. */
   initiateMoneyGram: async (): Promise<ApiResponse<MoneyGramSession>> => {

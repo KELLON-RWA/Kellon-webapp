@@ -996,6 +996,10 @@ export default function WithdrawFlow({
           }`}
         >
           {step === "asset" ? (
+            <>
+            <button type="button" onClick={() => router.push("/withdraw/cash-app")} className="mb-4 w-full rounded-2xl border border-black/10 bg-white/80 p-4 text-left text-sm font-semibold text-cryptoNight hover:bg-gray-50 dark:border-white/10 dark:bg-secondary-50 dark:text-white dark:hover:bg-secondary-60">
+              Send to Cash App <span className="block pt-1 text-xs font-normal text-gray-500 dark:text-gray-400">Send USDC or USDT to a $cashtag</span>
+            </button>
             <WithdrawAssetSelectionStep
               asset={asset}
               networkId={networkId}
@@ -1014,6 +1018,7 @@ export default function WithdrawFlow({
               onBackToWallet={() => onAttemptClose(false)}
               onContinue={() => setStep("amount")}
             />
+            </>
           ) : null}
 
           {step === "amount" ? (

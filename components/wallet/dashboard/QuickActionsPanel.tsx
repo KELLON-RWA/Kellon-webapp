@@ -33,7 +33,7 @@ export default function QuickActionsPanel({
       <QuickAction
         icon={<ArrowUp size={18} />}
         label="Withdraw"
-        href="/withdraw"
+        href={onWithdraw ? undefined : "/withdraw"}
         onClick={onWithdraw}
       />
       <QuickAction

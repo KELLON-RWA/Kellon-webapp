@@ -23,6 +23,13 @@ const respond = (body: unknown, status = 400) =>
 describe("withdrawal quote recovery", () => {
   beforeEach(() => vi.resetAllMocks());
 
+  it("sends a signed Breez withdrawal with its Cash App recipient", async () => {
+    respond({ data: { transactionId: "breez-1", fundingStatus: "AWAITING_FUNDING", depositAddress: "0xDeposit", requiredTokenAmount: "20" } }, 200);
+    const request = { fiatCurrency: "USD", cryptoAmount: 20, cryptoCurrency: "USDC", cryptoCurrencyCode: "USDC", chain: "base", recipient: "$alice", verificationCode: "123456", verificationType: "email_otp" };
+    await expect(offrampService.initiateBreez(request)).resolves.toMatchObject({ data: { transactionId: "breez-1", fundingStatus: "AWAITING_FUNDING" } });
+    expect(apiFetch).toHaveBeenCalledWith("/api/offramp/breez", expect.objectContaining({ method: "POST", body: JSON.stringify(request) }), { signed: true });
+  });
+
   it("preserves changed terms and the existing transaction ID", async () => {
     const body = {
       code: "OFFRAMP_TERMS_CHANGED",

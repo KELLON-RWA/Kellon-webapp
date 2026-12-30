@@ -9,6 +9,7 @@ const AddFundsModal = dynamic(
   () => import("@/components/modals/AddFundsModal"),
   { ssr: false },
 );
+const WithdrawMethodModal = dynamic(() => import("@/components/modals/WithdrawMethodModal"), { ssr: false });
 const WalletServicesModal = dynamic(
   () => import("@/components/modals/WalletServicesModal"),
   { ssr: false },
@@ -50,6 +51,7 @@ interface DashboardClientProps {
 export default function DashboardClient({ profile }: DashboardClientProps) {
   const router = useRouter();
   const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
+  const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const [isWalletServicesOpen, setIsWalletServicesOpen] = useState(false);
   const [greeting, setGreeting] = useState("Welcome back");
   const { isConnected: isRealtimeConnected } = useRealtime();
@@ -262,6 +264,7 @@ export default function DashboardClient({ profile }: DashboardClientProps) {
           <div className="hidden min-[1024px]:order-2 min-[1024px]:block min-[1280px]:hidden">
             <QuickActionsPanel
               onAddFunds={() => setIsAddFundsOpen(true)}
+              onWithdraw={() => setIsWithdrawOpen(true)}
               onMore={() => setIsWalletServicesOpen(true)}
             />
           </div>
@@ -288,6 +291,7 @@ export default function DashboardClient({ profile }: DashboardClientProps) {
           <div className="order-2 min-[1024px]:hidden min-[1280px]:order-none min-[1280px]:block min-[1280px]:w-full">
             <QuickActionsPanel
               onAddFunds={() => setIsAddFundsOpen(true)}
+              onWithdraw={() => setIsWithdrawOpen(true)}
               onMore={() => setIsWalletServicesOpen(true)}
             />
           </div>
@@ -318,6 +322,7 @@ export default function DashboardClient({ profile }: DashboardClientProps) {
         {isAddFundsOpen ? (
           <AddFundsModal isOpen={isAddFundsOpen} onClose={setIsAddFundsOpen} />
         ) : null}
+        {isWithdrawOpen ? <WithdrawMethodModal isOpen={isWithdrawOpen} onClose={setIsWithdrawOpen} /> : null}
         {isWalletServicesOpen ? (
           <WalletServicesModal
             isOpen={isWalletServicesOpen}

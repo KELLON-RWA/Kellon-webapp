@@ -20,6 +20,7 @@ import {
   ArrowDownCircle,
   ArrowLeft,
   ChevronRight,
+  Banknote,
 } from "lucide-react";
 import { FC } from "react";
 
@@ -70,6 +71,15 @@ const AddFundsModal: FC<AddFundsModalProps> = ({
           title="Bank & Card Deposit"
           description="Instant bank transfer or card payment."
           onClick={handleBankDeposit} // Trigger the navigation
+        />
+        <AddOption
+          icon={<Banknote className="text-green-500 w-6 h-6" />}
+          title="Cash App"
+          description="Buy USDC or USDT with Cash App."
+          onClick={() => {
+            onClose(false);
+            router.push("/cash-app");
+          }}
         />
         <AddOption
           icon={<ArrowDownCircle className="text-green-500 w-6 h-6" />}
