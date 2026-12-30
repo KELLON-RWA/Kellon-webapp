@@ -280,8 +280,8 @@ export function BridgeComposeStep(props: Props) {
                   </span>
                 </div>
 
-                {/* Amount input + Token & Network selectors on a single line */}
-                <div className="mt-3 flex min-w-0 flex-col items-stretch gap-3 min-[380px]:flex-row min-[380px]:items-center">
+                {/* Keep the amount above the selectors so neither competes for width. */}
+                <div className="mt-3 flex min-w-0 flex-col items-stretch gap-3">
                   <div className="min-w-0 flex-1">
                     <input
                       id="convert-send-amount"
@@ -305,7 +305,7 @@ export function BridgeComposeStep(props: Props) {
                   </div>
 
                   {/* Option C: Token selector + Network selector side-by-side */}
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <BridgeAssetSelector
                       value={source?.symbol || "USDC"}
                       onChange={handleSendSymbolChange}
@@ -369,12 +369,12 @@ export function BridgeComposeStep(props: Props) {
                   </span>
                 </div>
 
-                {/* Amount display + Token & Network selectors on a single line */}
-                <div className="mt-3 flex min-w-0 flex-col items-stretch gap-3 min-[380px]:flex-row min-[380px]:items-center">
+                {/* Match the send layout and allow long receive amounts to wrap. */}
+                <div className="mt-3 flex min-w-0 flex-col items-stretch gap-3">
                   <div className="min-w-0 flex-1">
                     <p
                       className={cn(
-                        "font-bold text-black transition-all duration-150 whitespace-nowrap dark:text-white",
+                        "break-all font-bold text-black transition-all duration-150 dark:text-white",
                         getAmountFontSize(receiveAmount),
                       )}
                     >
@@ -386,7 +386,7 @@ export function BridgeComposeStep(props: Props) {
                   </div>
 
                   {/* Option C: Token selector + Network selector side-by-side */}
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <BridgeAssetSelector
                       value={destination?.symbol || "USDC"}
                       onChange={handleReceiveSymbolChange}
