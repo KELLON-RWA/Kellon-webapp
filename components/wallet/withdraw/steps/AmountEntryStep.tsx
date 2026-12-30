@@ -37,6 +37,7 @@ import { useExchangeRate } from "@/hooks/use-exchange-rate";
 import {
   Drawer,
   DrawerContent,
+  DrawerDescription,
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
@@ -671,20 +672,11 @@ export function WithdrawAmountEntryStep({
         <DrawerContent className="rounded-t-[28px] border-black/5 bg-linear-to-br from-violet1/10 via-gray-90 to-violet1/10 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 dark:border-white/10 dark:bg-none dark:bg-secondary-50 xs:px-4 [&>div:first-child]:hidden">
           <DrawerHeader className="sr-only">
             <DrawerTitle>Enter amount</DrawerTitle>
+            <DrawerDescription aria-live="polite">
+              {displayPrimaryAmount} {currencyMode === "fiat" ? fiatCurrency : asset || "USDC"}. {displaySecondaryText}
+            </DrawerDescription>
           </DrawerHeader>
           <div className="mx-auto w-full max-w-md">
-            <div className="mb-3 text-center xs:mb-4">
-              <p className="text-xl font-bold text-black dark:text-white xs:text-2xl">
-                {displayPrimaryAmount}{" "}
-                <span className="text-primary-60">
-                  {currencyMode === "fiat" ? fiatCurrency : asset || "USDC"}
-                </span>
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 xs:text-xs">
-                {displaySecondaryText}
-              </p>
-            </div>
-
             <FlowActionFooter
               sticky={false}
               className="mb-3 xs:mb-4"
