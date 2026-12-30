@@ -18,7 +18,7 @@ import {
 import { getChainById, getActiveChainKey } from "@/lib/chains";
 import {
   MIN_STABLECOIN_AMOUNT,
-  getMinFiatBuyAmount,
+  getStablecoinMinimumInFiat,
 } from "@/lib/stablecoin-amounts";
 import { getTransactionDetailsPath } from "@/lib/transaction-navigation";
 import { ACTIVE_PAYMENT_RAIL, getPaymentRailConfig } from "@/lib/payment-rails";
@@ -259,8 +259,8 @@ export default function BuyCryptoFlow({
 
   // Derived amount values
   const minFiatAmount = useMemo(
-    () => getMinFiatBuyAmount(fiatCurrency),
-    [fiatCurrency],
+    () => getStablecoinMinimumInFiat(exchangeRate, decimals),
+    [exchangeRate, decimals],
   );
 
   const cryptoAmountValue = useMemo(() => {

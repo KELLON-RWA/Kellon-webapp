@@ -13,6 +13,13 @@ export function getMinFiatBuyAmount(currency?: string | null): number {
   return MIN_FIAT_BUY_AMOUNT[key] ?? MIN_FIAT_BUY_AMOUNT.default;
 }
 
+/** Fiat equivalent of the one-stablecoin minimum, rounded up to currency precision. */
+export function getStablecoinMinimumInFiat(exchangeRate: number, decimals: number): number {
+  if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) return 0;
+  const scale = 10 ** decimals;
+  return Math.ceil(MIN_STABLECOIN_AMOUNT * exchangeRate * scale) / scale;
+}
+
 /** Suggested quick amount tiers by currency for the buy/on-ramp flow. */
 export function getQuickBuyAmounts(currency?: string | null): number[] {
   if (currency?.trim().toUpperCase() === "NGN") {

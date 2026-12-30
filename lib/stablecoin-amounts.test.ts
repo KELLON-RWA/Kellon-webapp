@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getMinFiatBuyAmount,
   getQuickBuyAmounts,
+  getStablecoinMinimumInFiat,
   isStablecoinAmountWithinBalance,
 } from "./stablecoin-amounts";
 
@@ -14,6 +15,14 @@ describe("isStablecoinAmountWithinBalance", () => {
 
   it("rejects an amount that exceeds the six-decimal balance", () => {
     expect(isStablecoinAmountWithinBalance(2.430276, 2.430275)).toBe(false);
+  });
+});
+
+describe("getStablecoinMinimumInFiat", () => {
+  it("uses the exchange rate and rounds up to fiat precision", () => {
+    expect(getStablecoinMinimumInFiat(1600.123, 2)).toBe(1600.13);
+    expect(getStablecoinMinimumInFiat(1600.123, 0)).toBe(1601);
+    expect(getStablecoinMinimumInFiat(1, 2)).toBe(1);
   });
 });
 
