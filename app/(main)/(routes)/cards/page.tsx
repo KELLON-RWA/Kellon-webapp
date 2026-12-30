@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight, Wifi } from "lucide-react";
+import FlowHeader from "@/components/wallet/shared/FlowHeader";
 import { currentProfile } from "@/lib/current-profile";
 import type { User } from "@/types/db";
 
@@ -23,9 +24,7 @@ export default async function CardsRoute() {
 
   return (
     <section className="container mx-auto flex min-h-[100dvh] max-w-4xl flex-col px-4 pb-28 pt-4 md:px-6 md:pb-12 md:pt-20">
-      <header>
-        <h1 className="text-2xl font-semibold text-cryptoNight dark:text-white md:text-3xl">Cards</h1>
-      </header>
+      <FlowHeader title="Cards" backHref="/" backLabel="Back to home" />
 
       <div className="mt-10 sm:mt-14">
         <h2 className="text-xl font-semibold text-cryptoNight dark:text-white">Choose a card type</h2>
